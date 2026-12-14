@@ -1,0 +1,33 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Environment variables
+.env
+.env.*
+
+# AI models
+models/
+
+# Generated content
+outputs/
+*.mp4
+*.wav
+*.mp3
+
+# Blender backup files
+*.blend1
+*.blend2
+
+# Frontend dependencies
+node_modules/
+dist/
+
+# IDE settings
+.vscode/
+
+# Temporary files
+*.tmp
+*.log
