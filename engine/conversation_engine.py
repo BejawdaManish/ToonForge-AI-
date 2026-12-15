@@ -15,9 +15,31 @@ FRAMES = OUT / 'conversation_frames'
 ASSETS = ROOT / 'assets/characters'
 FPS = 30
 PREVIEW = '--preview' in sys.argv
-SCRIPT = [('A', 'Bro, I finally created an AI that can do my homework!'),
-          ('B', 'Great! Can it attend college for you too?'),
-          ('A', "That's the next update!")]
+STORY_FILE = OUT / 'stories/story.json'
+
+if not STORY_FILE.exists():
+    raise FileNotFoundError(
+        'Generate a story using story_director.py first'
+    )
+
+story = json.loads(
+    STORY_FILE.read_text(encoding='utf-8-sig')
+)
+
+SCRIPT = [
+    (line['speaker'], line['text'].strip())
+    for line in story['dialogue']
+]
+
+if not SCRIPT or any(
+    speaker not in ('A', 'B') or not text
+    for speaker, text in SCRIPT
+):
+    raise ValueError('Invalid story dialogue')
+
+print('Story:', story['title'])
+print('Environment:', story['environment'])
+print('Dialogue lines:', len(SCRIPT))
 MODELS = {'A':'en_US-lessac-medium', 'B':'en_US-ryan-medium'}
 SHAPES = {'X':(.8,.10),'A':(.85,.045),'B':(1,.24),'C':(1.05,.85),
           'D':(.95,1.65),'E':(.68,1.05),'F':(.4,.65),'G':(.85,.20),'H':(.8,.75)}
