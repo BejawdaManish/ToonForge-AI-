@@ -31,3 +31,10 @@ dist/
 # Temporary files
 *.tmp
 *.log
+/tools/
+/engine/tools/
+/assets/voices/
+
+/tools/
+/engine/tools/
+/assets/voices/
