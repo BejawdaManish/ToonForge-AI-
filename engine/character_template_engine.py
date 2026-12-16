@@ -1,4 +1,4 @@
-
+from mathutils import Matrix, Vector
 import bpy
 import sys
 import json
@@ -97,22 +97,32 @@ if "headphones" in accessories and outfit != "gamer":
 # Body proportions will be implemented
 # separately in Phase 10.7.3.
 
-for key in [
-    "height_scale",
-    "width_scale",
-    "head_scale"
-]:
-    if float(body_config.get(key, 1.0)) != 1.0:
+height_scale = float(
+    body_config.get("height_scale", 1.0)
+)
+
+width_scale = float(
+    body_config.get("width_scale", 1.0)
+)
+
+head_scale = float(
+    body_config.get("head_scale", 1.0)
+)
+
+for name, value in {
+    "height_scale": height_scale,
+    "width_scale": width_scale,
+    "head_scale": head_scale
+}.items():
+
+    if not 0.7 <= value <= 1.4:
         raise ValueError(
-            f"{key} customization is not implemented yet"
+            f"{name} must be between 0.7 and 1.4"
         )
 
-print("=" * 50)
-print("TOONFORGE CHARACTER TEMPLATE ENGINE")
-print("Character:", config["name"])
-print("Hair:", hair_style)
-print("Outfit:", outfit)
-print("=" * 50)
+print("BODY HEIGHT:", height_scale)
+print("BODY WIDTH:", width_scale)
+print("HEAD SIZE:", head_scale)
 
 # ===================================
 # REUSE EXISTING ENGINE CODE
@@ -354,6 +364,118 @@ if "headphones" not in accessories:
 else:
 
     print("HEADPHONES ENABLED")
+
+# ===================================
+# BODY PROPORTION CUSTOMIZATION
+# ===================================
+
+def is_head_component(obj):
+
+    name = obj.name
+
+    return (
+        name == "Head"
+        or name.startswith("Head_")
+        or name.startswith("Left_Eye")
+        or name.startswith("Right_Eye")
+        or name in {
+            "Left_Pupil",
+            "Right_Pupil",
+            "Mouth",
+            "Tongue"
+        }
+    )
+
+
+character_objects = [
+    obj for obj in scene.objects
+    if obj.type in {"MESH", "CURVE"}
+    and obj.name != "Ground"
+]
+
+head_pivot = Vector((0, 0, 2.65))
+
+# Scale the complete character around
+# the ground origin.
+
+body_transform = Matrix.Diagonal((
+    width_scale,
+    width_scale,
+    height_scale,
+    1.0
+))
+
+# Scale the head around the neck pivot.
+
+head_transform = (
+    Matrix.Translation(head_pivot)
+    @ Matrix.Scale(head_scale, 4)
+    @ Matrix.Translation(-head_pivot)
+)
+
+bpy.context.view_layer.update()
+
+original_matrices = {
+    obj.name: obj.matrix_world.copy()
+    for obj in character_objects
+}
+
+for obj in character_objects:
+
+    if obj.parent is not None:
+        raise RuntimeError(
+            f"Unexpected parent: {obj.name}"
+        )
+
+    transform = body_transform
+
+    if is_head_component(obj):
+
+        transform = (
+            body_transform @ head_transform
+        )
+
+    # Bake the affine transformation into
+    # geometry to preserve rotated limbs.
+
+    obj.data = obj.data.copy()
+
+    obj.data.transform(
+        transform @ original_matrices[obj.name]
+    )
+
+    obj.matrix_world = Matrix.Identity(4)
+
+bpy.context.view_layer.update()
+
+# Store transformed animation pivot positions
+# for future animation engine integration.
+
+scene["head_pivot"] = list(
+    body_transform @ head_pivot
+)
+
+for side, sign in [
+    ("Left", -1),
+    ("Right", 1)
+]:
+
+    pivots = {
+        "shoulder": (sign * 0.4, 0, 2.3),
+        "elbow": (sign * 0.85, 0, 1.85),
+        "wrist": (sign * 0.7, 0, 1.45)
+    }
+
+    for joint, position in pivots.items():
+
+        scene[f"{side}_{joint}_pivot"] = list(
+            body_transform @ Vector(position)
+        )
+
+print("BODY PROPORTIONS APPLIED")
+print("SCALED OBJECTS:", len(character_objects))
+print("HEAD PIVOT:", list(scene["head_pivot"]))
+
 
 # ===================================
 # CHARACTER METADATA

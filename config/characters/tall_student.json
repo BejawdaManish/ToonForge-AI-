@@ -1,0 +1,36 @@
+
+{
+    "id": "tall_student_01",
+    "name": "Tall Student",
+    "version": "1.0",
+    "body": {
+        "height_scale": 1.25,
+        "width_scale": 0.85,
+        "head_scale": 0.85,
+        "skin_color": "#C58C65"
+    },
+    "hair": {
+        "style": "spiky",
+        "color": "#38251D"
+    },
+    "clothing": {
+        "style": "casual",
+        "primary_color": "#26945C",
+        "secondary_color": "#253449"
+    },
+    "accessories": [],
+    "personality": {
+        "type": "friendly",
+        "gesture_intensity": 0.7,
+        "head_motion_intensity": 0.8,
+        "reaction_intensity": 0.6
+    },
+    "animation": {
+        "facial_expressions": true,
+        "blinking": true,
+        "lip_sync": true,
+        "gestures": true,
+        "listener_reactions": true,
+        "head_motion": true
+    }
+}
