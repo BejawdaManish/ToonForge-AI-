@@ -1,0 +1,42 @@
+
+{
+    "id": "scientist_01",
+    "name": "Scientist",
+    "version": "1.0",
+    "body": {
+        "height_scale": 1.15,
+        "width_scale": 0.95,
+        "head_scale": 1.05,
+        "skin_color": "#D4A17B"
+    },
+    "hair": {
+        "style": "spiky",
+        "color": "#777777"
+    },
+    "face": {
+        "eye_color": "#3289CB",
+        "facial_hair": "none"
+    },
+    "clothing": {
+        "style": "lab_coat",
+        "primary_color": "#F5F5F5",
+        "secondary_color": "#26384A"
+    },
+    "accessories": [
+        "round_glasses"
+    ],
+    "personality": {
+        "type": "intelligent",
+        "gesture_intensity": 0.8,
+        "head_motion_intensity": 0.7,
+        "reaction_intensity": 0.9
+    },
+    "animation": {
+        "facial_expressions": true,
+        "blinking": true,
+        "lip_sync": true,
+        "gestures": true,
+        "listener_reactions": true,
+        "head_motion": true
+    }
+}
