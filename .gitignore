@@ -38,3 +38,5 @@ dist/
 /tools/
 /engine/tools/
 /assets/voices/
+
+config/registry/character_cache.json
