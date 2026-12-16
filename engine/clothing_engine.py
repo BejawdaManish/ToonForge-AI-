@@ -16,7 +16,7 @@ parser = argparse.ArgumentParser()
 
 parser.add_argument(
     "--outfit",
-choices=["casual", "gamer", "formal", "lab_coat", "sportswear", "jacket"],
+choices=["casual", "gamer", "formal", "lab_coat", "sportswear", "jacket", "doctor"],
     default="gamer"
 )
 
@@ -135,9 +135,13 @@ outfits = {
         "shirt": (0.035, 0.10, 0.22),
         "pants": (0.12, 0.09, 0.055),
         "shoes": (0.04, 0.04, 0.04)
+    },
+    "doctor": {
+        "shirt": (0.95, 0.95, 0.95),
+        "pants": (0.035, 0.15, 0.28),
+        "shoes": (0.04, 0.04, 0.04)
     }
 }
-
 
 
 config = outfits[args.outfit]
@@ -289,7 +293,7 @@ elif args.outfit == "formal":
 
 # LAB COAT OUTFIT
 
-elif args.outfit == "lab_coat":
+elif args.outfit in ("lab_coat", "doctor"):
 
     inner = material(
         "LabCoat_Inner",
@@ -390,6 +394,132 @@ elif args.outfit == "lab_coat":
         )
 
     print("LAB COAT GENERATED")
+
+    # ===================================
+    # DOCTOR MEDICAL ACCESSORIES
+    # ===================================
+
+    if args.outfit == "doctor":
+
+        tube = material(
+            "Doctor_Stethoscope_Tube",
+            (0.025, 0.035, 0.045)
+        )
+
+        metal = material(
+            "Doctor_Stethoscope_Metal",
+            (0.60, 0.65, 0.70),
+            roughness=0.25
+        )
+
+        badge = material(
+            "Doctor_ID_White",
+            (0.95, 0.95, 0.95)
+        )
+
+        blue = material(
+            "Doctor_ID_Blue",
+            (0.025, 0.22, 0.65)
+        )
+
+        # Stethoscope around the neck
+
+        cord(
+            "Body_Clothing_Stethoscope",
+            [
+                (-0.18, 0.04, 2.46),
+                (-0.25, -0.20, 2.36),
+                (-0.27, -0.37, 2.14),
+                (-0.19, -0.43, 1.94),
+                (0, -0.44, 1.87),
+                (0.19, -0.43, 1.94),
+                (0.27, -0.37, 2.14),
+                (0.25, -0.20, 2.36),
+                (0.18, 0.04, 2.46)
+            ],
+            0.026,
+            tube
+        )
+
+        # Stethoscope chest-piece tube
+
+        cord(
+            "Body_Clothing_Stethoscope_Extension",
+            [
+                (0, -0.44, 1.87),
+                (0.04, -0.44, 1.76),
+                (0.12, -0.40, 1.70)
+            ],
+            0.023,
+            tube
+        )
+
+        # Metallic chest piece
+
+        sphere(
+            "Body_Clothing_Stethoscope_Disc",
+            (0.12, -0.43, 1.70),
+            (0.075, 0.025, 0.075),
+            metal
+        )
+
+        sphere(
+            "Body_Clothing_Stethoscope_Center",
+            (0.12, -0.455, 1.70),
+            (0.045, 0.012, 0.045),
+            tube
+        )
+
+        # Medical identification card
+
+        bpy.ops.mesh.primitive_cube_add(
+            size=1,
+            location=(-0.24, -0.39, 2.12)
+        )
+
+        card = bpy.context.object
+        card.name = "Body_Clothing_MedicalID"
+        card.dimensions = (0.16, 0.035, 0.20)
+        card.data.materials.append(badge)
+
+        # ID card blue header
+
+        bpy.ops.mesh.primitive_cube_add(
+            size=1,
+            location=(-0.24, -0.413, 2.18)
+        )
+
+        header = bpy.context.object
+        header.name = "Body_Clothing_MedicalID_Header"
+        header.dimensions = (0.13, 0.012, 0.035)
+        header.data.materials.append(blue)
+
+        # ID card attachment clip
+
+        sphere(
+            "Body_Clothing_MedicalID_Clip",
+            (-0.24, -0.40, 2.24),
+            (0.025, 0.015, 0.025),
+            metal
+        )
+
+        # Blue inner scrubs
+
+        inner.diffuse_color = (0.025, 0.22, 0.45, 1)
+
+        bsdf = inner.node_tree.nodes.get(
+            "Principled BSDF"
+        )
+
+        if bsdf:
+            bsdf.inputs["Base Color"].default_value = (
+                0.025, 0.22, 0.45, 1
+            )
+
+        print("STETHOSCOPE GENERATED")
+        print("MEDICAL ID GENERATED")
+        print("DOCTOR OUTFIT GENERATED")
+
 
 
 # ===================================

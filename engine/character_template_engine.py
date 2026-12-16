@@ -72,7 +72,6 @@ if hair_style not in {
     "short", "side_swept", "spiky"
 }:
     raise ValueError("Unsupported hairstyle")
-
 outfit_mapping = {
     "hoodie": "gamer",
     "gamer": "gamer",
@@ -80,7 +79,8 @@ outfit_mapping = {
     "formal": "formal",
     "lab_coat": "lab_coat",
     "sportswear": "sportswear",
-    "jacket": "jacket"
+    "jacket": "jacket",
+    "doctor": "doctor"
 }
 outfit = outfit_mapping.get(
     clothing_config["style"]
