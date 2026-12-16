@@ -274,6 +274,120 @@ def idle(t, strength):
         -0.03 * sway * strength
     )
 
+# ===================================
+# INDEPENDENT LISTENER REACTIONS
+# ===================================
+
+def listen_neutral(t, strength):
+
+    idle(t, strength)
+
+    arms["Right"].rotation_euler.y = (
+        -0.08 * strength
+    )
+
+    elbows["Right"].rotation_euler.y = (
+        -0.18 * strength
+    )
+
+
+def listen_confused(t, strength):
+
+    wave = math.sin(t * 3.0)
+
+    arms["Right"].rotation_euler.y = (
+        -0.35 * strength
+    )
+
+    elbows["Right"].rotation_euler.y = (
+        -0.65 * strength
+    )
+
+    hands["Right"].rotation_euler.y = (
+        0.15 * wave * strength
+    )
+
+    arms["Left"].rotation_euler.y = (
+        0.10 * strength
+    )
+
+
+def listen_surprised(t, strength):
+
+    for side, sign in [("Left", -1), ("Right", 1)]:
+
+        arms[side].rotation_euler.y = (
+            -sign * 0.45 * strength
+        )
+
+        elbows[side].rotation_euler.y = (
+            -sign * 1.10 * strength
+        )
+
+        hands[side].rotation_euler.x = (
+            0.12 * math.sin(t * 5) * strength
+        )
+
+
+def listen_defensive(t, strength):
+
+    arms["Left"].rotation_euler.y = (
+        0.35 * strength
+    )
+
+    elbows["Left"].rotation_euler.y = (
+        0.85 * strength
+    )
+
+    arms["Right"].rotation_euler.y = (
+        -0.20 * strength
+    )
+
+    elbows["Right"].rotation_euler.y = (
+        -0.55 * strength
+    )
+
+
+def listen_happy(t, strength):
+
+    bounce = math.sin(t * 4)
+
+    arms["Right"].rotation_euler.y = (
+        -0.30 * strength
+    )
+
+    elbows["Right"].rotation_euler.y = (
+        -0.65 * strength
+    )
+
+    hands["Right"].rotation_euler.y = (
+        0.18 * bounce * strength
+    )
+
+
+def listen_sad(t, strength):
+
+    idle(t, strength)
+
+    elbows["Left"].rotation_euler.y = (
+        0.20 * strength
+    )
+
+    elbows["Right"].rotation_euler.y = (
+        -0.15 * strength
+    )
+
+
+LISTENER_REACTIONS = {
+    "neutral": "listen_neutral",
+    "confused": "listen_confused",
+    "surprised": "listen_surprised",
+    "angry": "listen_defensive",
+    "happy": "listen_happy",
+    "sad": "listen_sad"
+}
+
+
 
 GESTURES = {
     "talking": talking,
@@ -282,8 +396,16 @@ GESTURES = {
     "happy": happy,
     "surprised": surprised,
     "sad": sad,
-    "idle": idle
+    "idle": idle,
+
+    "listen_neutral": listen_neutral,
+    "listen_confused": listen_confused,
+    "listen_surprised": listen_surprised,
+    "listen_defensive": listen_defensive,
+    "listen_happy": listen_happy,
+    "listen_sad": listen_sad
 }
+
 
 # ===================================
 # SMOOTH TRANSITIONS
@@ -292,9 +414,15 @@ GESTURES = {
 def smooth(x):
     x = max(0, min(1, x))
     return x * x * (3 - 2 * x)
+
 import json
 
 segments = []
+
+CHARACTER = "A"
+
+REACTION_DELAY = 0.20
+REACTION_DURATION = 1.20
 
 if args.gesture == "auto":
 
@@ -316,9 +444,12 @@ if args.gesture == "auto":
         if line["speaker"] != timing["speaker"]:
             raise RuntimeError("Speaker mismatch")
 
-        if line["speaker"] == "A":
+        emotion = line.get("emotion", "neutral")
 
-            emotion = line.get("emotion", "neutral")
+        start = float(timing["start"])
+        end = float(timing["end"])
+
+        if line["speaker"] == CHARACTER:
 
             gesture = (
                 emotion if emotion in GESTURES
@@ -326,29 +457,72 @@ if args.gesture == "auto":
             )
 
             segments.append({
-                "start": timing["start"],
-                "end": timing["end"],
-                "gesture": gesture
+                "start": start,
+                "end": end,
+                "gesture": gesture,
+                "role": "speaker"
             })
 
-            print("AUTO GESTURE:", gesture)
+            print("SPEAKER GESTURE:", gesture)
+
+        else:
+
+            reaction = LISTENER_REACTIONS.get(
+                emotion,
+                "listen_neutral"
+            )
+
+            reaction_start = start + REACTION_DELAY
+
+            reaction_end = min(
+                end,
+                reaction_start + REACTION_DURATION
+            )
+
+            if reaction_end > reaction_start:
+
+                segments.append({
+                    "start": reaction_start,
+                    "end": reaction_end,
+                    "gesture": reaction,
+                    "role": "listener"
+                })
+
+                print("LISTENER REACTION:", reaction)
+
+    segments.sort(key=lambda s: s["start"])
 
 
 def select_gesture(t):
 
-    for segment in segments:
+    active = [
+        segment for segment in segments
+        if segment["start"] <= t <= segment["end"]
+    ]
+
+    if active:
+
+        # Speaking takes priority over listening.
+        segment = next(
+            (
+                s for s in active
+                if s["role"] == "speaker"
+            ),
+            active[0]
+        )
 
         start = segment["start"]
         end = segment["end"]
 
-        if start <= t <= end:
+        strength = min(
+            smooth((t - start) / 0.25),
+            smooth((end - t) / 0.25)
+        )
 
-            strength = min(
-                smooth((t - start) / 0.25),
-                smooth((end - t) / 0.25)
-            )
+        if segment["role"] == "listener":
+            strength *= 0.75
 
-            return segment["gesture"], strength
+        return segment["gesture"], strength
 
     return "idle", 1.0
 
