@@ -1,0 +1,538 @@
+{
+    "project": "ToonForge AI",
+    "registry_version": "1.0",
+    "generated_at": "2026-12-16T15:19:12.288460+00:00",
+    "total_characters": 11,
+    "available_assets": 11,
+    "available_previews": 11,
+    "characters": [
+        {
+            "id": "athlete_01",
+            "name": "Athlete",
+            "template": "athlete",
+            "body": {
+                "height_scale": 1.2,
+                "width_scale": 1.15,
+                "head_scale": 0.95,
+                "skin_color": "#C58C65"
+            },
+            "hair": {
+                "style": "short",
+                "color": "#201A17"
+            },
+            "face": {
+                "eye_color": "#754526",
+                "facial_hair": "none"
+            },
+            "clothing": {
+                "style": "sportswear",
+                "primary_color": "#D92335",
+                "secondary_color": "#202936"
+            },
+            "accessories": [],
+            "personality": {
+                "type": "energetic",
+                "gesture_intensity": 1.0,
+                "head_motion_intensity": 0.8,
+                "reaction_intensity": 0.9
+            },
+            "animation": {
+                "facial_expressions": true,
+                "blinking": true,
+                "lip_sync": true,
+                "gestures": true,
+                "listener_reactions": true,
+                "head_motion": true
+            },
+            "paths": {
+                "config": "config/characters/athlete.json",
+                "asset": "assets/characters/templates/athlete_01.blend",
+                "preview": "outputs/character_templates/athlete_01_preview.png"
+            },
+            "availability": {
+                "asset": true,
+                "preview": true
+            }
+        },
+        {
+            "id": "businessman_01",
+            "name": "Businessman",
+            "template": "businessman",
+            "body": {
+                "height_scale": 1.15,
+                "width_scale": 1.05,
+                "head_scale": 0.95,
+                "skin_color": "#E0AC86"
+            },
+            "hair": {
+                "style": "side_swept",
+                "color": "#30251F"
+            },
+            "face": {
+                "eye_color": "#3289CB"
+            },
+            "clothing": {
+                "style": "formal",
+                "primary_color": "#24344D",
+                "secondary_color": "#20242D"
+            },
+            "accessories": [
+                "round_glasses"
+            ],
+            "personality": {
+                "type": "confident",
+                "gesture_intensity": 0.6,
+                "head_motion_intensity": 0.7,
+                "reaction_intensity": 0.5
+            },
+            "animation": {
+                "facial_expressions": true,
+                "blinking": true,
+                "lip_sync": true,
+                "gestures": true,
+                "listener_reactions": true,
+                "head_motion": true
+            },
+            "paths": {
+                "config": "config/characters/businessman.json",
+                "asset": "assets/characters/templates/businessman_01.blend",
+                "preview": "outputs/character_templates/businessman_01_preview.png"
+            },
+            "availability": {
+                "asset": true,
+                "preview": true
+            }
+        },
+        {
+            "id": "college_student_01",
+            "name": "College Student",
+            "template": "college_student",
+            "body": {
+                "height_scale": 1.0,
+                "width_scale": 1.0,
+                "head_scale": 1.0,
+                "skin_color": "#C58C65"
+            },
+            "hair": {
+                "style": "short",
+                "color": "#38251D"
+            },
+            "face": {},
+            "clothing": {
+                "style": "casual",
+                "primary_color": "#2878D4",
+                "secondary_color": "#253449"
+            },
+            "accessories": [
+                "rectangular_glasses",
+                "backpack"
+            ],
+            "personality": {
+                "type": "friendly",
+                "gesture_intensity": 0.8,
+                "head_motion_intensity": 0.8,
+                "reaction_intensity": 0.7
+            },
+            "animation": {
+                "facial_expressions": true,
+                "blinking": true,
+                "lip_sync": true,
+                "gestures": true,
+                "listener_reactions": true,
+                "head_motion": true
+            },
+            "paths": {
+                "config": "config/characters/college_student.json",
+                "asset": "assets/characters/templates/college_student_01.blend",
+                "preview": "outputs/character_templates/college_student_01_preview.png"
+            },
+            "availability": {
+                "asset": true,
+                "preview": true
+            }
+        },
+        {
+            "id": "developer_01",
+            "name": "Developer",
+            "template": "developer",
+            "body": {
+                "height_scale": 1.05,
+                "width_scale": 0.95,
+                "head_scale": 1.0,
+                "skin_color": "#D4A17B"
+            },
+            "hair": {
+                "style": "side_swept",
+                "color": "#25232B"
+            },
+            "face": {},
+            "clothing": {
+                "style": "casual",
+                "primary_color": "#237D65",
+                "secondary_color": "#252936"
+            },
+            "accessories": [
+                "rectangular_glasses"
+            ],
+            "personality": {
+                "type": "intelligent",
+                "gesture_intensity": 0.7,
+                "head_motion_intensity": 0.8,
+                "reaction_intensity": 0.6
+            },
+            "animation": {
+                "facial_expressions": true,
+                "blinking": true,
+                "lip_sync": true,
+                "gestures": true,
+                "listener_reactions": true,
+                "head_motion": true
+            },
+            "paths": {
+                "config": "config/characters/developer.json",
+                "asset": "assets/characters/templates/developer_01.blend",
+                "preview": "outputs/character_templates/developer_01_preview.png"
+            },
+            "availability": {
+                "asset": true,
+                "preview": true
+            }
+        },
+        {
+            "id": "doctor_01",
+            "name": "Doctor",
+            "template": "doctor",
+            "body": {
+                "height_scale": 1.1,
+                "width_scale": 1.0,
+                "head_scale": 1.0,
+                "skin_color": "#D3A17D"
+            },
+            "hair": {
+                "style": "side_swept",
+                "color": "#392C25"
+            },
+            "face": {
+                "eye_color": "#795039",
+                "facial_hair": "none"
+            },
+            "clothing": {
+                "style": "doctor",
+                "primary_color": "#F5F5F5",
+                "secondary_color": "#24466A"
+            },
+            "accessories": [],
+            "personality": {
+                "type": "calm",
+                "gesture_intensity": 0.65,
+                "head_motion_intensity": 0.7,
+                "reaction_intensity": 0.8
+            },
+            "animation": {
+                "facial_expressions": true,
+                "blinking": true,
+                "lip_sync": true,
+                "gestures": true,
+                "listener_reactions": true,
+                "head_motion": true
+            },
+            "paths": {
+                "config": "config/characters/doctor.json",
+                "asset": "assets/characters/templates/doctor_01.blend",
+                "preview": "outputs/character_templates/doctor_01_preview.png"
+            },
+            "availability": {
+                "asset": true,
+                "preview": true
+            }
+        },
+        {
+            "id": "gamer_01",
+            "name": "Gamer",
+            "template": "gamer",
+            "body": {
+                "height_scale": 1.0,
+                "width_scale": 1.0,
+                "head_scale": 1.0,
+                "skin_color": "#E0AC86"
+            },
+            "hair": {
+                "style": "side_swept",
+                "color": "#25232B"
+            },
+            "face": {},
+            "clothing": {
+                "style": "hoodie",
+                "primary_color": "#7952B3",
+                "secondary_color": "#292936"
+            },
+            "accessories": [
+                "headphones"
+            ],
+            "personality": {
+                "type": "energetic",
+                "gesture_intensity": 1.0,
+                "head_motion_intensity": 1.0,
+                "reaction_intensity": 0.8
+            },
+            "animation": {
+                "facial_expressions": true,
+                "blinking": true,
+                "lip_sync": true,
+                "gestures": true,
+                "listener_reactions": true,
+                "head_motion": true
+            },
+            "paths": {
+                "config": "config/characters/gamer.json",
+                "asset": "assets/characters/templates/gamer_01.blend",
+                "preview": "outputs/character_templates/gamer_01_preview.png"
+            },
+            "availability": {
+                "asset": true,
+                "preview": true
+            }
+        },
+        {
+            "id": "scientist_01",
+            "name": "Scientist",
+            "template": "scientist",
+            "body": {
+                "height_scale": 1.15,
+                "width_scale": 0.95,
+                "head_scale": 1.05,
+                "skin_color": "#D4A17B"
+            },
+            "hair": {
+                "style": "spiky",
+                "color": "#777777"
+            },
+            "face": {
+                "eye_color": "#3289CB",
+                "facial_hair": "none"
+            },
+            "clothing": {
+                "style": "lab_coat",
+                "primary_color": "#F5F5F5",
+                "secondary_color": "#26384A"
+            },
+            "accessories": [
+                "round_glasses"
+            ],
+            "personality": {
+                "type": "intelligent",
+                "gesture_intensity": 0.8,
+                "head_motion_intensity": 0.7,
+                "reaction_intensity": 0.9
+            },
+            "animation": {
+                "facial_expressions": true,
+                "blinking": true,
+                "lip_sync": true,
+                "gestures": true,
+                "listener_reactions": true,
+                "head_motion": true
+            },
+            "paths": {
+                "config": "config/characters/scientist.json",
+                "asset": "assets/characters/templates/scientist_01.blend",
+                "preview": "outputs/character_templates/scientist_01_preview.png"
+            },
+            "availability": {
+                "asset": true,
+                "preview": true
+            }
+        },
+        {
+            "id": "student_01",
+            "name": "Student",
+            "template": "student",
+            "body": {
+                "height_scale": 1.0,
+                "width_scale": 1.0,
+                "head_scale": 1.0,
+                "skin_color": "#C58C65"
+            },
+            "hair": {
+                "style": "short",
+                "color": "#38251D"
+            },
+            "face": {},
+            "clothing": {
+                "style": "casual",
+                "primary_color": "#2878D4",
+                "secondary_color": "#253449"
+            },
+            "accessories": [],
+            "personality": {
+                "type": "friendly",
+                "gesture_intensity": 0.7,
+                "head_motion_intensity": 0.8,
+                "reaction_intensity": 0.6
+            },
+            "animation": {
+                "facial_expressions": true,
+                "blinking": true,
+                "lip_sync": true,
+                "gestures": true,
+                "listener_reactions": true,
+                "head_motion": true
+            },
+            "paths": {
+                "config": "config/characters/student.json",
+                "asset": "assets/characters/templates/student_01.blend",
+                "preview": "outputs/character_templates/student_01_preview.png"
+            },
+            "availability": {
+                "asset": true,
+                "preview": true
+            }
+        },
+        {
+            "id": "tall_student_01",
+            "name": "Tall Student",
+            "template": "tall_student",
+            "body": {
+                "height_scale": 1.25,
+                "width_scale": 0.85,
+                "head_scale": 0.85,
+                "skin_color": "#C58C65"
+            },
+            "hair": {
+                "style": "spiky",
+                "color": "#38251D"
+            },
+            "face": {},
+            "clothing": {
+                "style": "casual",
+                "primary_color": "#26945C",
+                "secondary_color": "#253449"
+            },
+            "accessories": [],
+            "personality": {
+                "type": "friendly",
+                "gesture_intensity": 0.7,
+                "head_motion_intensity": 0.8,
+                "reaction_intensity": 0.6
+            },
+            "animation": {
+                "facial_expressions": true,
+                "blinking": true,
+                "lip_sync": true,
+                "gestures": true,
+                "listener_reactions": true,
+                "head_motion": true
+            },
+            "paths": {
+                "config": "config/characters/tall_student.json",
+                "asset": "assets/characters/templates/tall_student_01.blend",
+                "preview": "outputs/character_templates/tall_student_01_preview.png"
+            },
+            "availability": {
+                "asset": true,
+                "preview": true
+            }
+        },
+        {
+            "id": "teacher_01",
+            "name": "Teacher",
+            "template": "teacher",
+            "body": {
+                "height_scale": 1.1,
+                "width_scale": 1.1,
+                "head_scale": 1.0,
+                "skin_color": "#C58C65"
+            },
+            "hair": {
+                "style": "short",
+                "color": "#30251F"
+            },
+            "face": {
+                "eye_color": "#754526",
+                "facial_hair": "short_beard",
+                "facial_hair_color": "#30251F"
+            },
+            "clothing": {
+                "style": "formal",
+                "primary_color": "#6B3545",
+                "secondary_color": "#252936"
+            },
+            "accessories": [
+                "rectangular_glasses"
+            ],
+            "personality": {
+                "type": "strict",
+                "gesture_intensity": 0.9,
+                "head_motion_intensity": 0.7,
+                "reaction_intensity": 0.8
+            },
+            "animation": {
+                "facial_expressions": true,
+                "blinking": true,
+                "lip_sync": true,
+                "gestures": true,
+                "listener_reactions": true,
+                "head_motion": true
+            },
+            "paths": {
+                "config": "config/characters/teacher.json",
+                "asset": "assets/characters/templates/teacher_01.blend",
+                "preview": "outputs/character_templates/teacher_01_preview.png"
+            },
+            "availability": {
+                "asset": true,
+                "preview": true
+            }
+        },
+        {
+            "id": "traveller_01",
+            "name": "Traveller",
+            "template": "traveller",
+            "body": {
+                "height_scale": 1.1,
+                "width_scale": 1.05,
+                "head_scale": 1.0,
+                "skin_color": "#C99570"
+            },
+            "hair": {
+                "style": "side_swept",
+                "color": "#38271D"
+            },
+            "face": {
+                "eye_color": "#526B42",
+                "facial_hair": "none"
+            },
+            "clothing": {
+                "style": "jacket",
+                "primary_color": "#23476B",
+                "secondary_color": "#66513B"
+            },
+            "accessories": [
+                "backpack"
+            ],
+            "personality": {
+                "type": "adventurous",
+                "gesture_intensity": 0.9,
+                "head_motion_intensity": 0.8,
+                "reaction_intensity": 0.85
+            },
+            "animation": {
+                "facial_expressions": true,
+                "blinking": true,
+                "lip_sync": true,
+                "gestures": true,
+                "listener_reactions": true,
+                "head_motion": true
+            },
+            "paths": {
+                "config": "config/characters/traveller.json",
+                "asset": "assets/characters/templates/traveller_01.blend",
+                "preview": "outputs/character_templates/traveller_01_preview.png"
+            },
+            "availability": {
+                "asset": true,
+                "preview": true
+            }
+        }
+    ]
+}
