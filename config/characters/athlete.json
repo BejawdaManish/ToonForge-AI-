@@ -1,0 +1,40 @@
+
+{
+    "id": "athlete_01",
+    "name": "Athlete",
+    "version": "1.0",
+    "body": {
+        "height_scale": 1.20,
+        "width_scale": 1.15,
+        "head_scale": 0.95,
+        "skin_color": "#C58C65"
+    },
+    "hair": {
+        "style": "short",
+        "color": "#201A17"
+    },
+    "face": {
+        "eye_color": "#754526",
+        "facial_hair": "none"
+    },
+    "clothing": {
+        "style": "sportswear",
+        "primary_color": "#D92335",
+        "secondary_color": "#202936"
+    },
+    "accessories": [],
+    "personality": {
+        "type": "energetic",
+        "gesture_intensity": 1.0,
+        "head_motion_intensity": 0.8,
+        "reaction_intensity": 0.9
+    },
+    "animation": {
+        "facial_expressions": true,
+        "blinking": true,
+        "lip_sync": true,
+        "gestures": true,
+        "listener_reactions": true,
+        "head_motion": true
+    }
+}

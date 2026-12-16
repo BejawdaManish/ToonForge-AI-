@@ -16,7 +16,7 @@ parser = argparse.ArgumentParser()
 
 parser.add_argument(
     "--outfit",
-    choices=["casual", "gamer", "formal", "lab_coat"],
+choices=["casual", "gamer", "formal", "lab_coat", "sportswear"],
     default="gamer"
 )
 
@@ -104,6 +104,7 @@ def cord(name, points, radius, mat):
 # OUTFIT CONFIGURATIONS
 
 
+
 outfits = {
     "casual": {
         "shirt": (0.04, 0.38, 0.22),
@@ -124,8 +125,14 @@ outfits = {
         "shirt": (0.92, 0.92, 0.92),
         "pants": (0.035, 0.07, 0.12),
         "shoes": (0.025, 0.025, 0.025)
+    },
+    "sportswear": {
+        "shirt": (0.65, 0.025, 0.035),
+        "pants": (0.025, 0.035, 0.055),
+        "shoes": (0.9, 0.9, 0.9)
     }
 }
+
 
 
 config = outfits[args.outfit]
@@ -379,6 +386,87 @@ elif args.outfit == "lab_coat":
 
     print("LAB COAT GENERATED")
 
+
+# ===================================
+# SPORTSWEAR OUTFIT
+# ===================================
+
+elif args.outfit == "sportswear":
+
+    stripe = material(
+        "Sportswear_Stripe",
+        (0.92, 0.92, 0.92)
+    )
+
+    trim = material(
+        "Sportswear_Trim",
+        (0.025, 0.035, 0.055)
+    )
+
+    # Jersey collar
+
+    sphere(
+        "Body_Clothing_JerseyCollar",
+        (0, -0.12, 2.40),
+        (0.19, 0.16, 0.045),
+        trim
+    )
+
+    # Jersey side stripes
+
+    for sign in [-1, 1]:
+
+        cord(
+            f"Body_Clothing_JerseyStripe_{sign}",
+            [
+                (sign * 0.27, -0.23, 2.25),
+                (sign * 0.36, -0.25, 2.02),
+                (sign * 0.29, -0.24, 1.72)
+            ],
+            0.035,
+            stripe
+        )
+
+    # Chest logo
+
+    sphere(
+        "Body_Clothing_SportsLogo",
+        (0.22, -0.35, 2.19),
+        (0.065, 0.025, 0.065),
+        stripe
+    )
+
+    # Jersey number
+
+    bpy.ops.object.text_add(
+        location=(0, -0.40, 1.96)
+    )
+
+    number = bpy.context.object
+
+    number.name = "Body_Clothing_JerseyNumber"
+
+    number.data.body = "10"
+    number.data.align_x = "CENTER"
+    number.data.align_y = "CENTER"
+    number.data.size = 0.32
+    number.data.extrude = 0.002
+
+    number.rotation_euler = (
+        1.57079632679,
+        0,
+        0
+    )
+
+    number.data.materials.append(stripe)
+
+    # Convert number into mesh for
+    # body proportion compatibility.
+
+    bpy.ops.object.convert(target="MESH")
+
+    print("SPORTSWEAR GENERATED")
+    print("JERSEY NUMBER: 10")
 
 # SAVE AND RENDER
 
