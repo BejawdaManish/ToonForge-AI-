@@ -16,7 +16,7 @@ parser = argparse.ArgumentParser()
 
 parser.add_argument(
     "--outfit",
-choices=["casual", "gamer", "formal", "lab_coat", "sportswear"],
+choices=["casual", "gamer", "formal", "lab_coat", "sportswear", "jacket"],
     default="gamer"
 )
 
@@ -130,6 +130,11 @@ outfits = {
         "shirt": (0.65, 0.025, 0.035),
         "pants": (0.025, 0.035, 0.055),
         "shoes": (0.9, 0.9, 0.9)
+    },
+    "jacket": {
+        "shirt": (0.035, 0.10, 0.22),
+        "pants": (0.12, 0.09, 0.055),
+        "shoes": (0.04, 0.04, 0.04)
     }
 }
 
@@ -467,6 +472,108 @@ elif args.outfit == "sportswear":
 
     print("SPORTSWEAR GENERATED")
     print("JERSEY NUMBER: 10")
+
+# ===================================
+# JACKET OUTFIT
+# ===================================
+
+elif args.outfit == "jacket":
+
+    inner = material(
+        "Jacket_Inner",
+        (0.85, 0.85, 0.85)
+    )
+
+    trim = material(
+        "Jacket_Trim",
+        (0.025, 0.035, 0.055)
+    )
+
+    metal = material(
+        "Jacket_Metal",
+        (0.55, 0.58, 0.62),
+        roughness=0.3
+    )
+
+    # Inner T-shirt
+
+    sphere(
+        "Body_Clothing_JacketInner",
+        (0, -0.32, 2.23),
+        (0.13, 0.07, 0.16),
+        inner
+    )
+
+    # Jacket collar
+
+    for sign in [-1, 1]:
+
+        cord(
+            f"Body_Clothing_JacketCollar_{sign}",
+            [
+                (sign * 0.08, -0.23, 2.43),
+                (sign * 0.20, -0.30, 2.35),
+                (sign * 0.10, -0.37, 2.18)
+            ],
+            0.045,
+            trim
+        )
+
+    # Front zipper
+
+    cord(
+        "Body_Clothing_JacketZipper",
+        [
+            (0, -0.39, 2.10),
+            (0, -0.43, 1.95),
+            (0, -0.40, 1.80),
+            (0, -0.32, 1.60)
+        ],
+        0.015,
+        metal
+    )
+
+    # Zipper pull
+
+    sphere(
+        "Body_Clothing_JacketZipperPull",
+        (0, -0.43, 2.08),
+        (0.025, 0.025, 0.055),
+        metal
+    )
+
+    # Jacket pockets
+
+    for sign in [-1, 1]:
+
+        sphere(
+            f"Body_Clothing_JacketPocket_{sign}",
+            (sign * 0.23, -0.29, 1.75),
+            (0.13, 0.06, 0.11),
+            shirt
+        )
+
+        cord(
+            f"Body_Clothing_JacketPocketSeam_{sign}",
+            [
+                (sign * 0.15, -0.36, 1.84),
+                (sign * 0.29, -0.34, 1.72)
+            ],
+            0.018,
+            trim
+        )
+
+    # Bottom waistband
+
+    sphere(
+        "Body_Clothing_JacketWaistband",
+        (0, 0, 1.48),
+        (0.38, 0.25, 0.075),
+        trim
+    )
+
+    print("JACKET GENERATED")
+
 
 # SAVE AND RENDER
 

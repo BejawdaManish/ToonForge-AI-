@@ -1,0 +1,42 @@
+
+{
+    "id": "traveller_01",
+    "name": "Traveller",
+    "version": "1.0",
+    "body": {
+        "height_scale": 1.10,
+        "width_scale": 1.05,
+        "head_scale": 1.0,
+        "skin_color": "#C99570"
+    },
+    "hair": {
+        "style": "side_swept",
+        "color": "#38271D"
+    },
+    "face": {
+        "eye_color": "#526B42",
+        "facial_hair": "none"
+    },
+    "clothing": {
+        "style": "jacket",
+        "primary_color": "#23476B",
+        "secondary_color": "#66513B"
+    },
+    "accessories": [
+        "backpack"
+    ],
+    "personality": {
+        "type": "adventurous",
+        "gesture_intensity": 0.9,
+        "head_motion_intensity": 0.8,
+        "reaction_intensity": 0.85
+    },
+    "animation": {
+        "facial_expressions": true,
+        "blinking": true,
+        "lip_sync": true,
+        "gestures": true,
+        "listener_reactions": true,
+        "head_motion": true
+    }
+}

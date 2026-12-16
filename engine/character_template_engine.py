@@ -79,7 +79,8 @@ outfit_mapping = {
     "casual": "casual",
     "formal": "formal",
     "lab_coat": "lab_coat",
-    "sportswear": "sportswear"
+    "sportswear": "sportswear",
+    "jacket": "jacket"
 }
 outfit = outfit_mapping.get(
     clothing_config["style"]
