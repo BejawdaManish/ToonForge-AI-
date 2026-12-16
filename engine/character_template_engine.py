@@ -10,6 +10,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 ENGINE = ROOT / "engine"
+sys.path.insert(0, str(ENGINE))
+from accessory_engine import create_glasses, create_backpack
 CONFIG = ROOT / "config/characters"
 ASSETS = ROOT / "assets/characters/templates"
 OUTPUT = ROOT / "outputs/character_templates"
@@ -83,16 +85,28 @@ outfit = outfit_mapping.get(
 
 if outfit is None:
     raise ValueError("Unsupported clothing style")
-
 accessories = config.get("accessories", [])
 
-if set(accessories) - {"headphones"}:
-    raise ValueError("Unsupported accessory")
+allowed_accessories = {
+    "headphones",
+    "round_glasses",
+    "rectangular_glasses",
+    "backpack"
+}
+
+unsupported = set(accessories) - allowed_accessories
+
+if unsupported:
+    raise ValueError(
+        f"Unsupported accessories: {unsupported}"
+    )
 
 if "headphones" in accessories and outfit != "gamer":
     raise ValueError(
         "Headphones currently require gamer outfit"
     )
+
+print("SELECTED ACCESSORIES:", accessories)
 
 # Body proportions will be implemented
 # separately in Phase 10.7.3.
@@ -364,7 +378,40 @@ if "headphones" not in accessories:
 else:
 
     print("HEADPHONES ENABLED")
+# ===================================
+# GLASSES CUSTOMIZATION
+# ===================================
 
+if (
+    "round_glasses" in accessories
+    and "rectangular_glasses" in accessories
+):
+    raise ValueError(
+        "Select only one glasses style"
+    )
+
+if "round_glasses" in accessories:
+
+    create_glasses("round")
+
+elif "rectangular_glasses" in accessories:
+
+    create_glasses("rectangular")
+
+else:
+
+    print("GLASSES DISABLED")
+# ===================================
+# BACKPACK CUSTOMIZATION
+# ===================================
+
+if "backpack" in accessories:
+
+    create_backpack()
+
+else:
+
+    print("BACKPACK DISABLED")
 # ===================================
 # BODY PROPORTION CUSTOMIZATION
 # ===================================

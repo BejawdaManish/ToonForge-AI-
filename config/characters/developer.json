@@ -1,0 +1,38 @@
+
+{
+    "id": "developer_01",
+    "name": "Developer",
+    "version": "1.0",
+    "body": {
+        "height_scale": 1.05,
+        "width_scale": 0.95,
+        "head_scale": 1.0,
+        "skin_color": "#D4A17B"
+    },
+    "hair": {
+        "style": "side_swept",
+        "color": "#25232B"
+    },
+    "clothing": {
+        "style": "casual",
+        "primary_color": "#237D65",
+        "secondary_color": "#252936"
+    },
+    "accessories": [
+        "rectangular_glasses"
+    ],
+    "personality": {
+        "type": "intelligent",
+        "gesture_intensity": 0.7,
+        "head_motion_intensity": 0.8,
+        "reaction_intensity": 0.6
+    },
+    "animation": {
+        "facial_expressions": true,
+        "blinking": true,
+        "lip_sync": true,
+        "gestures": true,
+        "listener_reactions": true,
+        "head_motion": true
+    }
+}
