@@ -1,0 +1,36 @@
+
+{
+    "id": "student_01",
+    "name": "Student",
+    "version": "1.0",
+    "body": {
+        "height_scale": 1.0,
+        "width_scale": 1.0,
+        "head_scale": 1.0,
+        "skin_color": "#C58C65"
+    },
+    "hair": {
+        "style": "short",
+        "color": "#38251D"
+    },
+    "clothing": {
+        "style": "casual",
+        "primary_color": "#2878D4",
+        "secondary_color": "#253449"
+    },
+    "accessories": [],
+    "personality": {
+        "type": "friendly",
+        "gesture_intensity": 0.7,
+        "head_motion_intensity": 0.8,
+        "reaction_intensity": 0.6
+    },
+    "animation": {
+        "facial_expressions": true,
+        "blinking": true,
+        "lip_sync": true,
+        "gestures": true,
+        "listener_reactions": true,
+        "head_motion": true
+    }
+}

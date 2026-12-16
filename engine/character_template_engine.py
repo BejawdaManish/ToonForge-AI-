@@ -1,0 +1,461 @@
+
+import bpy
+import sys
+import json
+import argparse
+import re
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+ENGINE = ROOT / "engine"
+CONFIG = ROOT / "config/characters"
+ASSETS = ROOT / "assets/characters/templates"
+OUTPUT = ROOT / "outputs/character_templates"
+
+ASSETS.mkdir(parents=True, exist_ok=True)
+OUTPUT.mkdir(parents=True, exist_ok=True)
+
+# ===================================
+# COMMAND LINE
+# ===================================
+
+argv = sys.argv
+argv = argv[argv.index("--") + 1:] if "--" in argv else []
+
+parser = argparse.ArgumentParser()
+
+parser.add_argument(
+    "--template",
+    default="gamer"
+)
+
+parser.add_argument(
+    "--no-preview",
+    action="store_true"
+)
+
+args = parser.parse_args(argv)
+
+# ===================================
+# LOAD CONFIGURATION
+# ===================================
+
+if not re.fullmatch(r"[A-Za-z0-9_-]+", args.template):
+    raise ValueError("Invalid template name")
+
+config_path = CONFIG / f"{args.template}.json"
+
+if not config_path.exists():
+    raise FileNotFoundError(config_path)
+
+config = json.loads(
+    config_path.read_text(encoding="utf-8-sig")
+)
+
+character_id = config["id"]
+
+if not re.fullmatch(r"[A-Za-z0-9_-]+", character_id):
+    raise ValueError("Invalid character ID")
+
+body_config = config["body"]
+hair_config = config["hair"]
+clothing_config = config["clothing"]
+
+hair_style = hair_config["style"]
+
+if hair_style not in {
+    "short", "side_swept", "spiky"
+}:
+    raise ValueError("Unsupported hairstyle")
+
+outfit_mapping = {
+    "hoodie": "gamer",
+    "gamer": "gamer",
+    "casual": "casual",
+    "formal": "formal"
+}
+
+outfit = outfit_mapping.get(
+    clothing_config["style"]
+)
+
+if outfit is None:
+    raise ValueError("Unsupported clothing style")
+
+accessories = config.get("accessories", [])
+
+if set(accessories) - {"headphones"}:
+    raise ValueError("Unsupported accessory")
+
+if "headphones" in accessories and outfit != "gamer":
+    raise ValueError(
+        "Headphones currently require gamer outfit"
+    )
+
+# Body proportions will be implemented
+# separately in Phase 10.7.3.
+
+for key in [
+    "height_scale",
+    "width_scale",
+    "head_scale"
+]:
+    if float(body_config.get(key, 1.0)) != 1.0:
+        raise ValueError(
+            f"{key} customization is not implemented yet"
+        )
+
+print("=" * 50)
+print("TOONFORGE CHARACTER TEMPLATE ENGINE")
+print("Character:", config["name"])
+print("Hair:", hair_style)
+print("Outfit:", outfit)
+print("=" * 50)
+
+# ===================================
+# REUSE EXISTING ENGINE CODE
+# ===================================
+
+def execute_section(filename, start, end, context):
+
+    path = ENGINE / filename
+
+    source = path.read_text(
+        encoding="utf-8-sig"
+    )
+
+    start_index = (
+        source.index(start)
+        if start else 0
+    )
+
+    end_index = source.index(
+        end, start_index
+    )
+
+    section = source[start_index:end_index]
+
+    context["__file__"] = str(path)
+    context["__name__"] = "__main__"
+
+    exec(
+        compile(section, str(path), "exec"),
+        context
+    )
+
+
+# ===================================
+# GENERATE BASE CHARACTER
+# ===================================
+
+# Start from a clean scene.
+
+bpy.ops.wm.read_factory_settings(
+    use_empty=True
+)
+
+# Ensure the scene has a world.
+
+if bpy.context.scene.world is None:
+
+    bpy.context.scene.world = (
+        bpy.data.worlds.new("Template World")
+    )
+
+execute_section(
+    "advanced_character_engine.py",
+    None,
+    'preview = OUTPUT / "advanced_character_preview.png"',
+    {}
+)
+
+print("BASE CHARACTER GENERATED")
+
+# ===================================
+# GENERATE HAIR
+# ===================================
+
+import math
+
+from mathutils import Vector
+from types import SimpleNamespace
+
+scene = bpy.context.scene
+
+hair_context = {
+    "bpy": bpy,
+    "math": math,
+    "Vector": Vector,
+    "scene": scene,
+    "args": SimpleNamespace(
+        style=hair_style,
+        color="black"
+    )
+}
+
+execute_section(
+    "hair_engine.py",
+    "colors = {",
+    "destination = ASSETS /",
+    hair_context
+)
+
+print("HAIR GENERATED:", hair_style)
+
+# ===================================
+# GENERATE CLOTHING
+# ===================================
+
+clothing_context = {
+    "bpy": bpy,
+    "math": math,
+    "scene": scene,
+    "args": SimpleNamespace(
+        outfit=outfit,
+        hair=hair_style
+    )
+}
+
+execute_section(
+    "clothing_engine.py",
+    "def material(",
+    "destination = ASSETS /",
+    clothing_context
+)
+
+print("CLOTHING GENERATED:", outfit)
+
+# ===================================
+# HEX COLOR CONVERSION
+# ===================================
+
+def hex_to_linear(value):
+
+    value = value.lstrip("#")
+
+    if not re.fullmatch(
+        r"[0-9A-Fa-f]{6}", value
+    ):
+        raise ValueError(
+            f"Invalid HEX color: {value}"
+        )
+
+    rgb = [
+        int(value[i:i+2], 16) / 255.0
+        for i in (0, 2, 4)
+    ]
+
+    def linear(c):
+
+        if c <= 0.04045:
+            return c / 12.92
+
+        return ((c + 0.055) / 1.055) ** 2.4
+
+    return tuple(linear(c) for c in rgb)
+
+
+def update_material(name, color):
+
+    mat = bpy.data.materials.get(name)
+
+    if mat is None:
+        raise RuntimeError(
+            f"Material not found: {name}"
+        )
+
+    mat.diffuse_color = (*color, 1)
+
+    if mat.use_nodes:
+
+        shader = mat.node_tree.nodes.get(
+            "Principled BSDF"
+        )
+
+        if shader:
+
+            shader.inputs[
+                "Base Color"
+            ].default_value = (*color, 1)
+
+    print("MATERIAL UPDATED:", name)
+
+
+# ===================================
+# CUSTOM SKIN COLOR
+# ===================================
+
+skin_color = hex_to_linear(
+    body_config["skin_color"]
+)
+
+update_material(
+    "Skin",
+    skin_color
+)
+
+update_material(
+    "Skin Shadow",
+    tuple(c * 0.65 for c in skin_color)
+)
+
+# ===================================
+# CUSTOM HAIR COLOR
+# ===================================
+
+update_material(
+    "Hair_Material",
+    hex_to_linear(hair_config["color"])
+)
+
+# ===================================
+# CUSTOM CLOTHING COLORS
+# ===================================
+
+primary = hex_to_linear(
+    clothing_config["primary_color"]
+)
+
+secondary = hex_to_linear(
+    clothing_config["secondary_color"]
+)
+
+update_material(
+    "Outfit_Shirt",
+    primary
+)
+
+update_material(
+    "Outfit_Pants",
+    secondary
+)
+
+# ===================================
+# ACCESSORY CONTROL
+# ===================================
+
+if "headphones" not in accessories:
+
+    for obj in list(scene.objects):
+
+        if obj.name.startswith(
+            "Head_Accessory_"
+        ):
+
+            bpy.data.objects.remove(
+                obj,
+                do_unlink=True
+            )
+
+    print("HEADPHONES DISABLED")
+
+else:
+
+    print("HEADPHONES ENABLED")
+
+# ===================================
+# CHARACTER METADATA
+# ===================================
+
+scene["character_id"] = character_id
+
+scene["character_name"] = config["name"]
+
+scene["character_template"] = json.dumps(
+    config
+)
+
+scene["character_version"] = config.get(
+    "version", "1.0"
+)
+
+# ===================================
+# VERIFY REQUIRED OBJECTS
+# ===================================
+
+required = [
+    "Head",
+    "Body",
+    "Neck_Mesh",
+    "Left_Eye",
+    "Right_Eye",
+    "Left_Pupil",
+    "Right_Pupil",
+    "Mouth",
+    "Tongue",
+    "Head_Left_Eyebrow",
+    "Head_Right_Eyebrow",
+    "Left_Upper_Arm",
+    "Right_Upper_Arm",
+    "Left_Forearm",
+    "Right_Forearm",
+    "Left_Hand",
+    "Right_Hand",
+    "Head_Hair_Scalp"
+]
+
+for name in required:
+
+    if bpy.data.objects.get(name) is None:
+
+        raise RuntimeError(
+            f"Required object missing: {name}"
+        )
+
+print("REQUIRED OBJECTS VERIFIED:", len(required))
+
+# ===================================
+# RENDER SETTINGS
+# ===================================
+
+scene.render.engine = "BLENDER_EEVEE_NEXT"
+
+scene.render.resolution_x = 360
+scene.render.resolution_y = 640
+scene.render.resolution_percentage = 100
+
+scene.render.fps = 30
+
+scene.camera.data.ortho_scale = 7.2
+
+scene.render.image_settings.file_format = "PNG"
+
+# ===================================
+# SAVE CHARACTER
+# ===================================
+
+destination = ASSETS / f"{character_id}.blend"
+
+preview = OUTPUT / f"{character_id}_preview.png"
+
+scene.render.filepath = str(preview)
+
+# Avoid creating unnecessary .blend1 backups.
+
+bpy.context.preferences.filepaths.save_version = 0
+
+bpy.ops.wm.save_as_mainfile(
+    filepath=str(destination)
+)
+
+if not args.no_preview:
+
+    bpy.ops.render.render(
+        write_still=True
+    )
+
+print("=" * 50)
+print("TOONFORGE CHARACTER TEMPLATE SUCCESS")
+print("Character ID:", character_id)
+print("Character:", config["name"])
+print("Hair:", hair_style)
+print("Outfit:", outfit)
+print("Objects:", len(scene.objects))
+print("Saved:", destination)
+
+if not args.no_preview:
+    print("Preview:", preview)
+
+print("=" * 50)
