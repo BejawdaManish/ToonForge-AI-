@@ -324,7 +324,26 @@ update_material(
     "Skin Shadow",
     tuple(c * 0.65 for c in skin_color)
 )
+# ===================================
+# CUSTOM EYE COLOR
+# ===================================
 
+face_config = config.get("face", {})
+
+eye_color = face_config.get("eye_color")
+
+if eye_color is not None:
+
+    update_material(
+        "Brown Iris",
+        hex_to_linear(eye_color)
+    )
+
+    print("EYE COLOR APPLIED:", eye_color)
+
+else:
+
+    print("DEFAULT EYE COLOR PRESERVED")
 # ===================================
 # CUSTOM HAIR COLOR
 # ===================================

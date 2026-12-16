@@ -1,0 +1,41 @@
+
+{
+    "id": "businessman_01",
+    "name": "Businessman",
+    "version": "1.0",
+    "body": {
+        "height_scale": 1.15,
+        "width_scale": 1.05,
+        "head_scale": 0.95,
+        "skin_color": "#E0AC86"
+    },
+    "hair": {
+        "style": "side_swept",
+        "color": "#30251F"
+    },
+    "face": {
+        "eye_color": "#3289CB"
+    },
+    "clothing": {
+        "style": "formal",
+        "primary_color": "#24344D",
+        "secondary_color": "#20242D"
+    },
+    "accessories": [
+        "round_glasses"
+    ],
+    "personality": {
+        "type": "confident",
+        "gesture_intensity": 0.6,
+        "head_motion_intensity": 0.7,
+        "reaction_intensity": 0.5
+    },
+    "animation": {
+        "facial_expressions": true,
+        "blinking": true,
+        "lip_sync": true,
+        "gestures": true,
+        "listener_reactions": true,
+        "head_motion": true
+    }
+}
