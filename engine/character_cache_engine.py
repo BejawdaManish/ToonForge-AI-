@@ -20,7 +20,8 @@ DEPENDENCIES = [
     "clothing_engine.py",
     "accessory_engine.py",
     "facial_hair_engine.py",
-    "character_validator.py"
+    "character_validator.py",
+    "advanced_character_engine.py",
 ]
 
 

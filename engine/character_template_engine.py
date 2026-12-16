@@ -13,6 +13,7 @@ ENGINE = ROOT / "engine"
 sys.path.insert(0, str(ENGINE))
 from accessory_engine import create_glasses, create_backpack
 from facial_hair_engine import create_facial_hair
+from character_validator import validate_character
 CONFIG = ROOT / "config/characters"
 ASSETS = ROOT / "assets/characters/templates"
 OUTPUT = ROOT / "outputs/character_templates"
@@ -56,6 +57,22 @@ if not config_path.exists():
 config = json.loads(
     config_path.read_text(encoding="utf-8-sig")
 )
+# ===================================
+# CENTRALIZED SCHEMA VALIDATION
+# ===================================
+
+validation_errors = validate_character(config)
+
+if validation_errors:
+
+    print("CHARACTER VALIDATION FAILED")
+
+    for error in validation_errors:
+        print("ERROR:", error)
+
+    raise ValueError("Invalid character configuration")
+
+print("CHARACTER VALIDATION PASSED")
 
 character_id = config["id"]
 
