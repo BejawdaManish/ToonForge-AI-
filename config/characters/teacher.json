@@ -1,0 +1,43 @@
+
+{
+    "id": "teacher_01",
+    "name": "Teacher",
+    "version": "1.0",
+    "body": {
+        "height_scale": 1.10,
+        "width_scale": 1.10,
+        "head_scale": 1.0,
+        "skin_color": "#C58C65"
+    },
+    "hair": {
+        "style": "short",
+        "color": "#30251F"
+    },
+    "face": {
+        "eye_color": "#754526",
+        "facial_hair": "short_beard",
+        "facial_hair_color": "#30251F"
+    },
+    "clothing": {
+        "style": "formal",
+        "primary_color": "#6B3545",
+        "secondary_color": "#252936"
+    },
+    "accessories": [
+        "rectangular_glasses"
+    ],
+    "personality": {
+        "type": "strict",
+        "gesture_intensity": 0.9,
+        "head_motion_intensity": 0.7,
+        "reaction_intensity": 0.8
+    },
+    "animation": {
+        "facial_expressions": true,
+        "blinking": true,
+        "lip_sync": true,
+        "gestures": true,
+        "listener_reactions": true,
+        "head_motion": true
+    }
+}

@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ENGINE = ROOT / "engine"
 sys.path.insert(0, str(ENGINE))
 from accessory_engine import create_glasses, create_backpack
+from facial_hair_engine import create_facial_hair
 CONFIG = ROOT / "config/characters"
 ASSETS = ROOT / "assets/characters/templates"
 OUTPUT = ROOT / "outputs/character_templates"
@@ -431,6 +432,25 @@ if "backpack" in accessories:
 else:
 
     print("BACKPACK DISABLED")
+# ===================================
+# FACIAL HAIR CUSTOMIZATION
+# ===================================
+
+face_config = config.get("face", {})
+
+facial_hair_style = face_config.get(
+    "facial_hair", "none"
+)
+
+facial_hair_color = face_config.get(
+    "facial_hair_color",
+    config.get("hair", {}).get("color", "#30251F")
+)
+
+create_facial_hair(
+    style=facial_hair_style,
+    color=hex_to_linear(facial_hair_color)
+)
 # ===================================
 # BODY PROPORTION CUSTOMIZATION
 # ===================================
