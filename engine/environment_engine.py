@@ -6,6 +6,11 @@ import shutil
 import subprocess
 from pathlib import Path
 from mathutils import Vector
+sys.path.insert(
+    0, str(Path(__file__).resolve().parent)
+)
+
+from camera_engine import setup_cinematic_camera
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'outputs/environments'
@@ -16,6 +21,7 @@ p = argparse.ArgumentParser()
 p.add_argument('--scene', choices=['living_room', 'classroom', 'street', 'park', 'office', 'restaurant', 'bedroom', 'gaming_room'], default='living_room')
 p.add_argument('--preview', action='store_true')
 p.add_argument('--vertical', action='store_true')
+p.add_argument('--cinematic', action='store_true')
 args = p.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
 bpy.ops.wm.open_mainfile(filepath=str(ROOT/'assets/characters/character_conversation.blend'))
 scene = bpy.context.scene
@@ -189,6 +195,8 @@ cam.data.type='ORTHO'; cam.data.ortho_scale=10.0 if not args.vertical else 9.5
 scene.render.resolution_x=360 if args.vertical else 960
 scene.render.resolution_y=640 if args.vertical else 540
 scene.render.resolution_percentage=100
+if args.cinematic:
+    setup_cinematic_camera(scene)
 scene.render.engine='BLENDER_EEVEE_NEXT'
 scene.render.image_settings.file_format='PNG'
 frames=OUT/(args.scene + ('_vertical_frames' if args.vertical else '_frames'))

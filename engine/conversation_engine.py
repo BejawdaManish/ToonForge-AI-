@@ -71,6 +71,22 @@ for i,(speaker,text) in enumerate(SCRIPT):
     pcm.extend(data); cursor+=count
     gap=int(rate*.35); pcm.extend(bytes(gap*2)); cursor+=gap
 TOTAL=math.ceil(cursor/rate*FPS)
+# Phase 9: Export dialogue timeline.
+timeline = [
+    {
+        "speaker": speaker,
+        "start": start,
+        "end": end
+    }
+    for speaker, start, end, cues in segments
+]
+
+(WORK / "timeline.json").write_text(
+    json.dumps(timeline, indent=4),
+    encoding="utf-8"
+)
+
+print("TOONFORGE TIMELINE SUCCESS")
 # Pad to the exact video duration, avoiding truncated final speech.
 pad=math.ceil(TOTAL/FPS*rate)-cursor
 pcm.extend(bytes(max(0,pad)*2))
