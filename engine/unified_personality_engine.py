@@ -1,9 +1,10 @@
-﻿import bpy
+import bpy
 import math
 
 from adaptive_gesture_engine import measure_proportions
 
 from personality_gesture_engine import PersonalityGestureEngine
+from natural_gesture_engine import NaturalGestureEngine
 from personality_head_motion_engine import PersonalityHeadMotion
 from personality_facial_engine import PersonalityFacialEngine
 from personality_reaction_engine import PersonalityReactionEngine
@@ -87,7 +88,8 @@ def animate_personality(
     timeline,
     cues,
     speaker,
-    profile
+    profile,
+    natural_pose=False
 ):
 
     fps = manifest["fps"]
@@ -102,13 +104,22 @@ def animate_personality(
 
     gesture_rig = prepare_gesture_rig(rig)
 
-    proportions = measure_proportions(gesture_rig)
+    if natural_pose:
 
-    gestures = PersonalityGestureEngine(
-        gesture_rig,
-        proportions,
-        profile
-    )
+        gestures = NaturalGestureEngine(
+            gesture_rig,
+            profile
+        )
+
+    else:
+
+        proportions = measure_proportions(gesture_rig)
+
+        gestures = PersonalityGestureEngine(
+            gesture_rig,
+            proportions,
+            profile
+        )
 
     head_motion = PersonalityHeadMotion(
         rig,
@@ -469,9 +480,11 @@ def animate_personality(
     scene.frame_set(1)
 
     scene["personality_animation"] = True
+    scene["natural_pose_animation"] = bool(natural_pose)
     scene["personality_type"] = profile.type
 
     statistics = {
+        "natural_pose": bool(natural_pose),
         "frames": total,
         "speaker_frames": counts["speaker"],
         "listener_frames": counts["listener"],

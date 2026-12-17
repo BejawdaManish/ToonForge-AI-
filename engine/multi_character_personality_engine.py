@@ -1,4 +1,4 @@
-﻿import bpy
+import bpy
 import math
 
 from personality_engine import load_profile
@@ -78,7 +78,8 @@ def animate_multi_character(
     actors,
     manifest,
     timeline,
-    cues
+    cues,
+    natural_pose=False
 ):
 
     actors = list(actors)
@@ -138,7 +139,8 @@ def animate_multi_character(
             timeline,
             cues,
             actor_id,
-            profile
+            profile,
+            natural_pose=natural_pose
         )
 
         statistics[actor_id] = stats
@@ -249,6 +251,7 @@ def animate_multi_character(
     scene.frame_set(1)
 
     scene["multi_character_animation"] = True
+    scene["natural_pose_animation"] = bool(natural_pose)
     scene["animated_actor_count"] = len(actors)
 
     return {
