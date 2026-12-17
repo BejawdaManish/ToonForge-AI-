@@ -1,0 +1,265 @@
+﻿import bpy
+import math
+
+from personality_engine import load_profile
+
+from unified_personality_engine import (
+    animate_personality
+)
+
+from dialogue_sync_engine import (
+    get_speaker_pose
+)
+
+TOLERANCE = 0.0001
+
+
+def snapshot_actor(actor):
+
+    return {
+        obj.name: tuple(
+            value
+            for row in obj.matrix_world
+            for value in row
+        )
+        for obj in actor["collection"].objects
+    }
+
+
+def verify_snapshot(actor, expected):
+
+    current = snapshot_actor(actor)
+
+    if current.keys() != expected.keys():
+        raise RuntimeError("Actor objects changed")
+
+    checks = 0
+
+    for name, values in current.items():
+
+        if not all(math.isfinite(v) for v in values):
+            raise RuntimeError(f"Invalid transform: {name}")
+
+        error = max(
+            abs(a - b)
+            for a, b in zip(values, expected[name])
+        )
+
+        if error > TOLERANCE:
+
+            raise RuntimeError(
+                f"Actor interference: {name}: {error}"
+            )
+
+        checks += 1
+
+    return checks
+
+
+def capture_playback(scene, actor, total):
+
+    snapshots = {}
+
+    for frame in range(1, total + 1):
+
+        scene.frame_set(frame)
+
+        bpy.context.view_layer.update()
+
+        snapshots[frame] = snapshot_actor(actor)
+
+    scene.frame_set(1)
+
+    return snapshots
+
+
+def animate_multi_character(
+    scene,
+    actors,
+    manifest,
+    timeline,
+    cues
+):
+
+    actors = list(actors)
+
+    total = manifest["total_frames"]
+    fps = manifest["fps"]
+
+    actor_ids = [
+        actor["actor_id"]
+        for actor in actors
+    ]
+
+    if len(set(actor_ids)) != len(actor_ids):
+        raise ValueError("Duplicate actor IDs")
+
+    if set(actor_ids) != set(manifest["speakers"]):
+        raise ValueError("Actor and speaker mismatch")
+
+    for actor in actors:
+
+        if not actor.get("rig"):
+            raise RuntimeError("Actor is not rigged")
+
+    statistics = {}
+
+    playback = {}
+
+    root_positions = {}
+
+    isolation_checks = 0
+
+    for actor in actors:
+
+        actor_id = actor["actor_id"]
+
+        profile = load_profile(
+            actor["character_id"]
+        )
+
+        actor["profile"] = profile
+
+        root_positions[actor_id] = tuple(
+            actor["rig"]["root"].location
+        )
+
+        print("\n" + "=" * 60)
+        print("ANIMATING ACTOR:", actor_id)
+        print("CHARACTER:", actor["character_id"])
+        print("PERSONALITY:", profile.type)
+
+        stats = animate_personality(
+            scene,
+            actor["rig"],
+            actor["face"],
+            actor["mouth_rig"],
+            manifest,
+            timeline,
+            cues,
+            actor_id,
+            profile
+        )
+
+        statistics[actor_id] = stats
+
+        playback[actor_id] = capture_playback(
+            scene,
+            actor,
+            total
+        )
+
+        # Verify previously animated actors.
+
+        for other in actors:
+
+            other_id = other["actor_id"]
+
+            if other_id == actor_id:
+                continue
+
+            if other_id not in playback:
+                continue
+
+            for frame in range(1, total + 1):
+
+                scene.frame_set(frame)
+
+                bpy.context.view_layer.update()
+
+                isolation_checks += verify_snapshot(
+                    other,
+                    playback[other_id][frame]
+                )
+
+        print("ACTOR ANIMATION PASSED:", actor_id)
+
+    # Verify simultaneous playback.
+
+    playback_checks = 0
+    mouth_checks = 0
+    root_checks = 0
+    silent_mouth_checks = 0
+
+    for frame in range(1, total + 1):
+
+        scene.frame_set(frame)
+
+        bpy.context.view_layer.update()
+
+        t = (frame - 1) / fps
+
+        for actor in actors:
+
+            actor_id = actor["actor_id"]
+
+            playback_checks += verify_snapshot(
+                actor,
+                playback[actor_id][frame]
+            )
+
+            mouth = actor["mouth_rig"]["controller"]
+
+            expected = (
+                get_speaker_pose(cues, actor_id, t)
+                if actor["profile"].enabled("lip_sync")
+                else (1.0, 1.0)
+            )
+
+            actual = (
+                mouth.scale.x,
+                mouth.scale.z
+            )
+
+            if max(
+                abs(a - b)
+                for a, b in zip(actual, expected)
+            ) > TOLERANCE:
+
+                raise RuntimeError(
+                    f"Mouth mismatch: {actor_id}: {frame}"
+                )
+
+            mouth_checks += 1
+
+            speaking = any(
+                line["speaker"] == actor_id
+                and line["start"] <= t < line["end"]
+                for line in timeline
+            )
+
+            if not speaking:
+
+                silent_mouth_checks += 1
+
+            root = actor["rig"]["root"]
+
+            if max(
+                abs(a - b)
+                for a, b in zip(
+                    root.location,
+                    root_positions[actor_id]
+                )
+            ) > TOLERANCE:
+
+                raise RuntimeError("Actor position changed")
+
+            root_checks += 1
+
+    scene.frame_set(1)
+
+    scene["multi_character_animation"] = True
+    scene["animated_actor_count"] = len(actors)
+
+    return {
+        "actors": len(actors),
+        "frames": total,
+        "actor_frames": total * len(actors),
+        "isolation_checks": isolation_checks,
+        "playback_checks": playback_checks,
+        "mouth_checks": mouth_checks,
+        "silent_mouth_checks": silent_mouth_checks,
+        "root_checks": root_checks,
+        "actor_statistics": statistics,
+        "failed": 0
+    }
