@@ -5,6 +5,7 @@ from adaptive_gesture_engine import measure_proportions
 
 from personality_gesture_engine import PersonalityGestureEngine
 from natural_gesture_engine import NaturalGestureEngine
+from trajectory_smoothing_engine import TrajectorySmoothingEngine
 from personality_head_motion_engine import PersonalityHeadMotion
 from personality_facial_engine import PersonalityFacialEngine
 from personality_reaction_engine import PersonalityReactionEngine
@@ -89,7 +90,8 @@ def animate_personality(
     cues,
     speaker,
     profile,
-    natural_pose=False
+    natural_pose=False,
+    smooth_transitions=False
 ):
 
     fps = manifest["fps"]
@@ -152,6 +154,23 @@ def animate_personality(
     root = rig["root"]
 
     controls = gestures.controls
+
+    trajectory_engine = (
+        TrajectorySmoothingEngine(
+            fps=fps,
+            motion_speed=profile.motion_speed
+        )
+        if smooth_transitions
+        else None
+    )
+
+    gesture_tracks = {
+        obj.name: []
+        for obj in controls
+    }
+
+    transition_count = 0
+    previous_state = None
 
     mouth = mouth_rig["controller"]
 
@@ -300,6 +319,26 @@ def animate_personality(
                     weight
                 )
 
+        # Collect raw gesture trajectories.
+
+        if trajectory_engine is not None:
+
+            current_state = (role, motion)
+
+            if (
+                previous_state is not None
+                and current_state != previous_state
+            ):
+                transition_count += 1
+
+            previous_state = current_state
+
+            for obj in controls:
+
+                gesture_tracks[obj.name].append(
+                    tuple(obj.rotation_euler)
+                )
+
         # Personality head movement.
 
         idle_head = head_motion.apply(
@@ -384,6 +423,63 @@ def animate_personality(
             "expression": expression,
             "blink": blink
         }
+
+    # Offline trajectory smoothing.
+
+    smoothed_samples = 0
+
+    if trajectory_engine is not None:
+
+        print("STAGE 2B: TRAJECTORY SMOOTHING")
+
+        smoothed_tracks = (
+            trajectory_engine.smooth_tracks(
+                gesture_tracks
+            )
+        )
+
+        for frame in range(1, total + 1):
+
+            scene.frame_set(frame)
+
+            for obj in controls:
+
+                rotation = smoothed_tracks[
+                    obj.name
+                ][frame - 1]
+
+                original_rotation = gesture_tracks[
+                    obj.name
+                ][frame - 1]
+
+                if max(
+                    abs(a - b)
+                    for a, b in zip(
+                        rotation,
+                        original_rotation
+                    )
+                ) > 1e-6:
+
+                    smoothed_samples += 1
+
+                obj.rotation_euler = rotation
+
+                if not obj.keyframe_insert(
+                    data_path="rotation_euler",
+                    frame=frame
+                ):
+
+                    raise RuntimeError(
+                        f"Smooth keyframe failed: {obj.name}"
+                    )
+
+                expected[frame]["rotations"][
+                    obj.name
+                ] = rotation
+
+        bpy.context.view_layer.update()
+
+        print("SMOOTHED SAMPLES:", smoothed_samples)
 
     print("STAGE 3: PERSONALITY PLAYBACK VERIFICATION")
 
@@ -481,10 +577,25 @@ def animate_personality(
 
     scene["personality_animation"] = True
     scene["natural_pose_animation"] = bool(natural_pose)
+    scene["smooth_transition_animation"] = bool(smooth_transitions)
     scene["personality_type"] = profile.type
 
     statistics = {
         "natural_pose": bool(natural_pose),
+        "smooth_transitions": bool(smooth_transitions),
+        "transition_statistics": (
+            {
+                "transitions": transition_count,
+                "interruptions": 0,
+                "blended_frames": total,
+                "total_frames": total,
+                "smoothed_samples": smoothed_samples,
+                "method": "offline_gaussian",
+                "settings": trajectory_engine.statistics()
+            }
+            if trajectory_engine is not None
+            else {}
+        ),
         "frames": total,
         "speaker_frames": counts["speaker"],
         "listener_frames": counts["listener"],

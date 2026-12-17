@@ -79,7 +79,8 @@ def animate_multi_character(
     manifest,
     timeline,
     cues,
-    natural_pose=False
+    natural_pose=False,
+    smooth_transitions=False
 ):
 
     actors = list(actors)
@@ -140,7 +141,8 @@ def animate_multi_character(
             cues,
             actor_id,
             profile,
-            natural_pose=natural_pose
+            natural_pose=natural_pose,
+            smooth_transitions=smooth_transitions
         )
 
         statistics[actor_id] = stats
@@ -252,10 +254,12 @@ def animate_multi_character(
 
     scene["multi_character_animation"] = True
     scene["natural_pose_animation"] = bool(natural_pose)
+    scene["smooth_transition_animation"] = bool(smooth_transitions)
     scene["animated_actor_count"] = len(actors)
 
     return {
         "actors": len(actors),
+        "smooth_transitions": bool(smooth_transitions),
         "frames": total,
         "actor_frames": total * len(actors),
         "isolation_checks": isolation_checks,
