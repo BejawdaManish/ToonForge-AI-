@@ -32,7 +32,8 @@ def animate_multi_character_idle(
     scene,
     actors,
     manifest,
-    timeline
+    timeline,
+    coordination_data=None
 ):
 
     if scene.get("multi_character_idle"):
@@ -72,6 +73,15 @@ def animate_multi_character_idle(
         "pelvis_stability_checks": 0,
         "playback_checks": 0
     }
+
+    coordination_frames = {}
+
+    if coordination_data is not None:
+        if not isinstance(coordination_data, dict):
+            raise TypeError("Expected coordination dictionary")
+
+        if coordination_data:
+            raise ValueError("Coordination dictionary must be empty")
 
     maximum_error = 0.0
     maximum_foot_error = 0.0
@@ -184,6 +194,25 @@ def animate_multi_character_idle(
                 original["animation"],
                 role=role
             )
+
+            if coordination_data is not None:
+
+                coordination_frames.setdefault(
+                    frame, {}
+                )[actor_id] = {
+
+                    "base_torso": tuple(
+                        original["animation"]["torso_rotation"]
+                    ),
+
+                    "idle_rotation": tuple(
+                        result["torso_rotation_offset"]
+                    ),
+
+                    "combined_torso": tuple(
+                        result["torso_rotation"]
+                    )
+                }
 
             counts[f"{role}_frames"] += 1
 
@@ -386,6 +415,44 @@ def animate_multi_character_idle(
     assert counts["changed_frames"] > 0
 
     scene.frame_set(1)
+
+    coordination_records = 0
+
+    if coordination_data is not None:
+
+        assert len(coordination_frames) == total
+
+        for frame, records in coordination_frames.items():
+
+            assert set(records) == set(engines)
+
+            for record in records.values():
+
+                for values in record.values():
+
+                    assert len(values) == 3
+
+                    assert all(
+                        math.isfinite(v) for v in values
+                    )
+
+                reconstructed = IdleOverlayEngine.blend_rotation(
+                    record["base_torso"],
+                    record["idle_rotation"]
+                )
+
+                assert error_between(
+                    reconstructed,
+                    record["combined_torso"]
+                ) <= TOLERANCE
+
+                coordination_records += 1
+
+        assert coordination_records == total * len(actors)
+
+        coordination_data.update(coordination_frames)
+
+    counts["coordination_records"] = coordination_records
 
     scene["multi_character_idle"] = True
 
