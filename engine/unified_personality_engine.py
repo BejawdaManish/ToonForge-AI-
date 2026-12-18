@@ -91,7 +91,9 @@ def animate_personality(
     speaker,
     profile,
     natural_pose=False,
-    smooth_transitions=False
+    smooth_transitions=False,
+    natural_body_language=False,
+    actor=None
 ):
 
     fps = manifest["fps"]
@@ -106,7 +108,48 @@ def animate_personality(
 
     gesture_rig = prepare_gesture_rig(rig)
 
-    if natural_pose:
+    body_engine = None
+    body_timeline = None
+
+    if natural_body_language:
+
+        from adaptive_context_gesture_engine import (
+            AdaptiveContextGestureEngine
+        )
+
+        from body_controller_engine import (
+            build_body_controllers
+        )
+
+        from unified_personality_body_language_engine import (
+            UnifiedPersonalityBodyLanguageEngine
+        )
+
+        from body_language_timeline_engine import (
+            BodyLanguageTimelineEngine
+        )
+
+        body_timeline = BodyLanguageTimelineEngine(
+            timeline, speaker
+        )
+
+        gestures = AdaptiveContextGestureEngine(
+            rig, profile
+        )
+
+        build_body_controllers(
+            scene,
+            rig,
+            actor=actor
+        )
+
+        body_engine = UnifiedPersonalityBodyLanguageEngine(
+            rig, profile, gestures
+        )
+
+        body_engine.reset()
+
+    elif natural_pose:
 
         gestures = NaturalGestureEngine(
             gesture_rig,
@@ -155,6 +198,15 @@ def animate_personality(
 
     controls = gestures.controls
 
+    # Keep legacy gesture controllers unchanged.
+    smoothing_controls = list(controls)
+
+    if body_engine is not None:
+
+        smoothing_controls.append(
+            rig["torso"]
+        )
+
     trajectory_engine = (
         TrajectorySmoothingEngine(
             fps=fps,
@@ -166,7 +218,7 @@ def animate_personality(
 
     gesture_tracks = {
         obj.name: []
-        for obj in controls
+        for obj in smoothing_controls
     }
 
     transition_count = 0
@@ -186,6 +238,7 @@ def animate_personality(
 
     head_keyframes = 0
     gesture_keyframes = 0
+    torso_keyframes = 0
     facial_frames = 0
     facial_preservation_checks = 0
     blink_frames = 0
@@ -289,41 +342,92 @@ def animate_personality(
             mouth_rig
         )
 
-        # Personality gestures.
+        # Unified body language.
 
-        gestures.apply("idle", t)
+        if body_engine is not None:
 
-        idle_rotations = {
-            obj.name: tuple(obj.rotation_euler)
-            for obj in controls
-        }
+            body_state = body_timeline.evaluate(t)
 
-        if role != "idle":
+            if body_state["role"] == "idle":
 
-            gesture = (
-                "talking"
-                if motion == "neutral"
-                else motion
-            )
+                body_engine.reset()
 
-            gestures.apply(
-                gesture,
-                local_time
-            )
+            else:
 
-            for obj in controls:
+                settings = {
+                    "role": body_state["role"],
+                    "base_duration": body_state["duration"],
+                    "strength": body_state["strength"]
+                }
 
-                obj.rotation_euler = mix(
-                    idle_rotations[obj.name],
-                    tuple(obj.rotation_euler),
-                    weight
+                initial = body_engine.evaluate(
+                    body_state["dialogue"],
+                    0.0,
+                    **settings
                 )
+
+                effective_duration = (
+                    initial["duration"]
+                    + initial["reaction_delay"]
+                )
+
+                progress = min(
+                    1.0,
+                    body_state["local_time"]
+                    / body_state["duration"]
+                )
+
+                body_engine.apply(
+                    body_state["dialogue"],
+                    progress * effective_duration,
+                    **settings
+                )
+
+        else:
+
+            # Personality gestures.
+
+            gestures.apply("idle", t)
+
+            idle_rotations = {
+                obj.name: tuple(obj.rotation_euler)
+                for obj in controls
+            }
+
+            if role != "idle":
+
+                gesture = (
+                    "talking"
+                    if motion == "neutral"
+                    else motion
+                )
+
+                gestures.apply(
+                    gesture,
+                    local_time
+                )
+
+                for obj in controls:
+
+                    obj.rotation_euler = mix(
+                        idle_rotations[obj.name],
+                        tuple(obj.rotation_euler),
+                        weight
+                    )
+
 
         # Collect raw gesture trajectories.
 
         if trajectory_engine is not None:
 
-            current_state = (role, motion)
+            current_state = (
+                (
+                    body_state["role"],
+                    body_state["line_index"]
+                )
+                if body_engine is not None
+                else (role, motion)
+            )
 
             if (
                 previous_state is not None
@@ -333,7 +437,7 @@ def animate_personality(
 
             previous_state = current_state
 
-            for obj in controls:
+            for obj in smoothing_controls:
 
                 gesture_tracks[obj.name].append(
                     tuple(obj.rotation_euler)
@@ -418,6 +522,22 @@ def animate_personality(
 
                 gesture_keyframes += 1
 
+        if body_engine is not None:
+
+            torso = rig["torso"]
+
+            rotations[torso.name] = tuple(
+                torso.rotation_euler
+            )
+
+            if not torso.keyframe_insert(
+                data_path="rotation_euler",
+                frame=frame
+            ):
+                raise RuntimeError("Torso keyframe failed")
+
+            torso_keyframes += 1
+
         expected[frame] = {
             "rotations": rotations,
             "expression": expression,
@@ -442,7 +562,7 @@ def animate_personality(
 
             scene.frame_set(frame)
 
-            for obj in controls:
+            for obj in smoothing_controls:
 
                 rotation = smoothed_tracks[
                     obj.name
@@ -496,6 +616,22 @@ def animate_personality(
         t = (frame - 1) / fps
 
         target = expected[frame]
+
+        if body_engine is not None:
+
+            torso = rig["torso"]
+
+            error = check_values(
+                torso.rotation_euler,
+                target["rotations"][torso.name],
+                "Torso playback"
+            )
+
+            maximum_error = max(
+                maximum_error, error
+            )
+
+            playback_checks += 1
 
         for obj in [head, *controls]:
 
@@ -576,12 +712,15 @@ def animate_personality(
     scene.frame_set(1)
 
     scene["personality_animation"] = True
+    scene["natural_body_language"] = bool(natural_body_language)
     scene["natural_pose_animation"] = bool(natural_pose)
     scene["smooth_transition_animation"] = bool(smooth_transitions)
     scene["personality_type"] = profile.type
 
     statistics = {
         "natural_pose": bool(natural_pose),
+        "natural_body_language": bool(natural_body_language),
+        "torso_keyframes": torso_keyframes,
         "smooth_transitions": bool(smooth_transitions),
         "transition_statistics": (
             {
@@ -590,6 +729,9 @@ def animate_personality(
                 "blended_frames": total,
                 "total_frames": total,
                 "smoothed_samples": smoothed_samples,
+                "smoothed_controllers": len(
+                    smoothing_controls
+                ),
                 "method": "offline_gaussian",
                 "settings": trajectory_engine.statistics()
             }

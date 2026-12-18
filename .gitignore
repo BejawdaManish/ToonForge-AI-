@@ -40,3 +40,15 @@ dist/
 /assets/voices/
 
 config/registry/character_cache.json
+
+# Local development backups
+/backups/
+
+# Temporary integration source exports
+/integration_source.txt
+/final_integration_source.txt
+/multi_character_integration_source.txt
+
+# Local miscellaneous files
+/GameUserSettings.ini
+/Untitled.txt

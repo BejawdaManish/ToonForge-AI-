@@ -1,0 +1,253 @@
+import bpy
+import sys
+import json
+import time
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+sys.path.insert(0, str(ROOT / "engine"))
+
+from multi_character_loader import load_character
+
+from multi_character_controller_engine import (
+    build_actor_controllers
+)
+
+from multi_character_positioning_engine import (
+    arrange_line
+)
+
+from multi_character_personality_engine import (
+    animate_multi_character
+)
+
+from multi_character_audio_engine import (
+    validate_shared_timeline,
+    attach_shared_audio,
+    verify_shared_playback,
+    get_audio_strips
+)
+
+from adaptive_collision_engine import (
+    arrange_animation_safe,
+    verify_animation_spacing
+)
+
+from dialogue_sync_engine import load_audio_data
+
+
+started = time.perf_counter()
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+
+scene = bpy.context.scene
+
+manifest, timeline, cues, audio_path = (
+    load_audio_data("multi_test")
+)
+
+characters = (
+    ("A", "gamer_01"),
+    ("B", "doctor_01"),
+    ("C", "student_01")
+)
+
+actors = []
+
+for actor_id, character_id in characters:
+
+    actor = load_character(
+        scene,
+        actor_id,
+        character_id
+    )
+
+    build_actor_controllers(scene, actor)
+
+    actors.append(actor)
+
+arrange_line(
+    actors,
+    gap=1.0
+)
+
+audio_stats = validate_shared_timeline(
+    actors,
+    manifest,
+    timeline,
+    cues,
+    audio_path
+)
+
+print("STAGE 1: NATURAL MULTI CHARACTER ANIMATION")
+
+animation = animate_multi_character(
+    scene,
+    actors,
+    manifest,
+    timeline,
+    cues,
+    natural_pose=True,
+        smooth_transitions=True,
+    natural_body_language=True
+)
+
+assert scene["natural_pose_animation"]
+
+total = manifest["total_frames"]
+
+assert animation["actors"] == 3
+assert animation["frames"] == total
+assert animation["actor_frames"] == total * 3
+assert animation["failed"] == 0
+
+assert animation["natural_body_language"]
+
+assert animation["torso_keyframes"] == total * 3
+
+for actor_id, stats in animation["actor_statistics"].items():
+
+    assert stats["natural_body_language"]
+
+    assert stats["torso_keyframes"] == total
+
+    assert stats["gesture_keyframes"] == total * 6
+
+    assert stats["head_keyframes"] == total
+
+    assert stats["mouth_checks"] == total
+
+    assert stats["transition_statistics"]["smoothed_controllers"] == 7
+
+    assert stats["maximum_playback_error"] <= 0.0001
+
+    print("INTEGRATED ACTOR PASSED:", actor_id)
+
+
+print("STAGE 2: COLLISION VERIFICATION")
+
+before = verify_animation_spacing(
+    scene,
+    actors
+)
+
+layout = arrange_animation_safe(
+    scene,
+    actors,
+    safety_gap=0.25
+)
+
+after = verify_animation_spacing(
+    scene,
+    actors
+)
+
+assert after["collision_frames"] == 0
+assert after["minimum_horizontal_gap"] >= 0.2499
+
+print("STAGE 3: SHARED AUDIO SYNCHRONIZATION")
+
+attach_shared_audio(
+    scene,
+    manifest,
+    audio_path
+)
+
+sync = verify_shared_playback(
+    scene,
+    actors,
+    manifest,
+    timeline,
+    cues
+)
+
+assert len(get_audio_strips(scene)) == 1
+
+assert (
+    sync["speaking_checks"]
+    + sync["silence_checks"]
+) == total * 3
+
+assert sync["maximum_sync_error"] <= 0.0001
+
+print("STAGE 4: CONTROLLER VERIFICATION")
+
+names = [
+    obj.name
+    for actor in actors
+    for obj in actor["controllers"]
+]
+
+assert len(names) == 48
+assert len(set(names)) == 48
+
+scene.frame_set(1)
+
+summary = {
+    "actors": len(actors),
+    "natural_pose": True,
+    "frames": total,
+    "actor_frames": total * len(actors),
+    "controllers": len(names),
+    "audio_tracks": len(get_audio_strips(scene)),
+    "speaking_checks": sync["speaking_checks"],
+    "silence_checks": sync["silence_checks"],
+    "isolation_checks": animation["isolation_checks"],
+    "playback_checks": animation["playback_checks"],
+    "collision_frames_before": before["collision_frames"],
+    "collision_frames_after": after["collision_frames"],
+    "collision_pair_checks": after["pair_checks"],
+    "minimum_safe_gap": after["minimum_horizontal_gap"],
+    "maximum_sync_error": sync["maximum_sync_error"],
+    "failed": 0,
+    "execution_time": round(
+        time.perf_counter() - started, 3
+    )
+}
+
+output = ROOT / "outputs/body_language"
+
+output.mkdir(parents=True, exist_ok=True)
+
+report = output / "multi_character_body_language_report.json"
+
+report.write_text(
+    json.dumps({
+        "summary": summary,
+        "animation": animation,
+        "audio": audio_stats,
+        "synchronization": sync,
+        "layout": layout
+    }, indent=4),
+    encoding="utf-8"
+)
+
+print("\n" + "=" * 60)
+print("MULTI CHARACTER NATURAL ANIMATION SUMMARY")
+print("=" * 60)
+
+for key, value in summary.items():
+    print(key.upper(), ":", value)
+
+print("REPORT:", report)
+print("TOONFORGE MULTI CHARACTER BODY LANGUAGE SUCCESS")
+
+
+# Save integrated multi-character preview.
+
+scene.frame_set(1)
+
+destination = (
+    ROOT / "outputs/body_language"
+    / "multi_character_body_language_preview.blend"
+)
+
+bpy.context.preferences.filepaths.save_version = 0
+
+bpy.ops.wm.save_as_mainfile(
+    filepath=str(destination)
+)
+
+print("MULTI CHARACTER PREVIEW SAVED:", destination)

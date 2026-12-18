@@ -80,7 +80,8 @@ def animate_multi_character(
     timeline,
     cues,
     natural_pose=False,
-    smooth_transitions=False
+    smooth_transitions=False,
+    natural_body_language=False
 ):
 
     actors = list(actors)
@@ -142,8 +143,45 @@ def animate_multi_character(
             actor_id,
             profile,
             natural_pose=natural_pose,
-            smooth_transitions=smooth_transitions
+            smooth_transitions=smooth_transitions,
+            natural_body_language=natural_body_language,
+            actor=actor
         )
+
+        if natural_body_language:
+
+            rig = actor["rig"]
+
+            assert stats["torso_keyframes"] == total
+
+            assert len(actor["controllers"]) == 16
+
+            for controller in rig["body_controls"]:
+
+                if controller.get("actor_id") != actor_id:
+                    raise RuntimeError("Body controller ownership mismatch")
+
+                if actor["collection"] not in controller.users_collection:
+                    raise RuntimeError("Body controller collection mismatch")
+
+            for obj in actor["collection"].objects:
+
+                if obj.get("actor_id") != actor_id:
+                    raise RuntimeError("Actor ownership mismatch")
+
+                current = obj
+
+                while current.parent is not None:
+
+                    current = current.parent
+
+                    if current.get("actor_id") != actor_id:
+                        raise RuntimeError("Cross actor parenting")
+
+                if current != rig["root"]:
+                    raise RuntimeError("Invalid actor hierarchy")
+
+            print("BODY CONTROLLER OWNERSHIP: PASSED")
 
         statistics[actor_id] = stats
 
@@ -253,12 +291,22 @@ def animate_multi_character(
     scene.frame_set(1)
 
     scene["multi_character_animation"] = True
+    scene["natural_body_language"] = bool(
+        natural_body_language
+    )
     scene["natural_pose_animation"] = bool(natural_pose)
     scene["smooth_transition_animation"] = bool(smooth_transitions)
     scene["animated_actor_count"] = len(actors)
 
     return {
         "actors": len(actors),
+        "natural_body_language": bool(
+            natural_body_language
+        ),
+        "torso_keyframes": sum(
+            stats["torso_keyframes"]
+            for stats in statistics.values()
+        ),
         "smooth_transitions": bool(smooth_transitions),
         "frames": total,
         "actor_frames": total * len(actors),
