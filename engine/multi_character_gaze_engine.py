@@ -27,6 +27,14 @@ from gaze_target_engine import (
 )
 
 
+from conversational_attention_engine import (
+    ConversationalAttentionEngine
+)
+
+from attention_stabilization_engine import (
+    AttentionStabilizationEngine
+)
+
 TOLERANCE = 0.0001
 
 
@@ -43,7 +51,8 @@ def animate_multi_character_gaze(
     scene,
     actors,
     manifest,
-    timeline
+    timeline,
+    active_speaker_awareness=False
 ):
 
     actors = list(actors)
@@ -166,9 +175,29 @@ def animate_multi_character_gaze(
 
         print("GAZE ACTOR READY:", actor_id)
 
-    targets = GazeTargetEngine(
-        actors, timeline
-    )
+    if active_speaker_awareness:
+
+        targets = ConversationalAttentionEngine(
+            actors, timeline,
+            transition_duration=0.35
+        )
+
+        stabilizer = AttentionStabilizationEngine(
+            maximum_speed=120.0
+        )
+
+    else:
+
+        targets = GazeTargetEngine(
+            actors, timeline
+        )
+
+        stabilizer = None
+
+    attention_checks = 0
+    attention_limited_frames = 0
+    attention_fallback_frames = 0
+    maximum_attention_speed = 0.0
 
     print("STAGE 3: CONVERSATIONAL GAZE")
 
@@ -202,6 +231,34 @@ def animate_multi_character_gaze(
             target = targets.evaluate(
                 actor_id, time
             )
+
+            if active_speaker_awareness:
+
+                stable = stabilizer.update(
+                    actor_id,
+                    target["direction"],
+                    1.0 / fps
+                )
+
+                target["target"] = (
+                    target["origin"]
+                    + stable["direction"] * 5.0
+                )
+
+                assert stable["angular_speed"] <= 120.5
+
+                maximum_attention_speed = max(
+                    maximum_attention_speed,
+                    stable["angular_speed"]
+                )
+
+                attention_checks += 1
+
+                if stable["limited"]:
+                    attention_limited_frames += 1
+
+                if target["fallback"]:
+                    attention_fallback_frames += 1
 
             role = target["role"]
 
@@ -352,6 +409,10 @@ def animate_multi_character_gaze(
 
     scene["multi_character_gaze"] = True
 
+    scene["active_speaker_awareness"] = (
+        active_speaker_awareness
+    )
+
     return {
         "actors": len(actors),
         "frames": total,
@@ -372,5 +433,20 @@ def animate_multi_character_gaze(
             maximum_protected_error,
         "maximum_playback_error":
             maximum_playback_error,
+        "active_speaker_awareness":
+            active_speaker_awareness,
+
+        "attention_checks":
+            attention_checks,
+
+        "attention_limited_frames":
+            attention_limited_frames,
+
+        "attention_fallback_frames":
+            attention_fallback_frames,
+
+        "maximum_attention_speed":
+            maximum_attention_speed,
+
         "failed": 0
     }
