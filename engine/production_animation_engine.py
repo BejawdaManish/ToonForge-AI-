@@ -1,0 +1,327 @@
+
+import bpy
+from gesture_stage_audit import audit_gestures
+
+from multi_character_loader import load_character
+from multi_character_controller_engine import build_actor_controllers
+from multi_character_positioning_engine import arrange_line
+from multi_character_personality_engine import animate_multi_character
+
+from multi_character_audio_engine import (
+    validate_shared_timeline,
+    attach_shared_audio,
+    verify_shared_playback,
+    get_audio_strips
+)
+
+from adaptive_collision_engine import (
+    arrange_animation_safe,
+    verify_animation_spacing
+)
+
+from multi_character_listener_engine import (
+    animate_multi_character_listeners
+)
+
+from multi_character_pelvis_engine import (
+    animate_multi_character_pelvis
+)
+
+from multi_character_idle_engine import (
+    animate_multi_character_idle
+)
+
+from multi_character_coordinated_engine import (
+    animate_multi_character_coordinated
+)
+
+from multi_character_gaze_engine import (
+    animate_multi_character_gaze
+)
+
+TOLERANCE = 0.0001
+SAFETY_GAP = 0.25
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def verify_spacing(scene, actors, rearrange=True):
+
+    if rearrange:
+        arrange_animation_safe(
+            scene,
+            actors,
+            safety_gap=SAFETY_GAP
+        )
+
+    result = verify_animation_spacing(
+        scene, actors
+    )
+
+    require(
+        result["collision_frames"] == 0,
+        "Character collision detected"
+    )
+
+    require(
+        result["minimum_horizontal_gap"] >= 0.2499,
+        "Insufficient character spacing"
+    )
+
+    return result
+
+
+def build_production_animation(
+    scene,
+    characters,
+    manifest,
+    timeline,
+    cues,
+    audio_path
+):
+
+    characters = list(characters)
+
+    require(
+        len(characters) >= 2,
+        "At least two characters are required"
+    )
+
+    actor_ids = [
+        actor_id for actor_id, _ in characters
+    ]
+
+    require(
+        len(actor_ids) == len(set(actor_ids)),
+        "Duplicate actor IDs"
+    )
+
+    require(
+        set(actor_ids) == set(manifest["speakers"]),
+        "Cast and audio speakers do not match"
+    )
+
+    total = manifest["total_frames"]
+    count = len(characters)
+
+    scene.frame_start = 1
+    scene.frame_end = total
+    scene.render.fps = manifest["fps"]
+    scene.render.fps_base = 1.0
+
+    actors = []
+    report = {}
+
+    print("STAGE 1: CHARACTER INITIALIZATION")
+
+    for actor_id, character_id in characters:
+
+        actor = load_character(
+            scene,
+            actor_id,
+            character_id
+        )
+
+        build_actor_controllers(scene, actor)
+
+        actors.append(actor)
+
+        print("ACTOR READY:", actor_id, character_id)
+
+    arrange_line(actors, gap=1.0)
+
+    report["audio"] = validate_shared_timeline(
+        actors,
+        manifest,
+        timeline,
+        cues,
+        audio_path
+    )
+
+    print("STAGE 2: NATURAL BODY LANGUAGE")
+
+    report["animation"] = animate_multi_character(
+        scene,
+        actors,
+        manifest,
+        timeline,
+        cues,
+        natural_pose=True,
+        smooth_transitions=True,
+        natural_body_language=True
+    )
+
+    audit_gestures(scene, actors, "01_base")
+
+    report["base_spacing"] = verify_spacing(
+        scene, actors
+    )
+
+    attach_shared_audio(
+        scene, manifest, audio_path
+    )
+
+    report["initial_sync"] = verify_shared_playback(
+        scene, actors, manifest, timeline, cues
+    )
+
+    print("STAGE 3: LISTENER REACTIONS")
+
+    report["listener"] = (
+        animate_multi_character_listeners(
+            scene, actors, manifest, timeline
+        )
+    )
+
+    audit_gestures(scene, actors, "02_listener")
+
+    report["listener_spacing"] = verify_spacing(
+        scene, actors
+    )
+
+    print("STAGE 4: PELVIS ANIMATION")
+
+    report["pelvis"] = animate_multi_character_pelvis(
+        scene, actors, manifest, timeline
+    )
+
+    audit_gestures(scene, actors, "03_pelvis")
+
+    report["pelvis_spacing"] = verify_spacing(
+        scene, actors
+    )
+
+    print("STAGE 5: PERSONALITY IDLE ANIMATION")
+
+    coordination_data = {}
+
+    report["idle"] = animate_multi_character_idle(
+        scene,
+        actors,
+        manifest,
+        timeline,
+        coordination_data=coordination_data
+    )
+
+    require(
+        report["idle"]["coordination_records"]
+        == total * count,
+        "Incomplete coordination records"
+    )
+
+    audit_gestures(scene, actors, "04_idle")
+
+    report["idle_spacing"] = verify_spacing(
+        scene, actors
+    )
+
+    print("STAGE 6: FULL BODY COORDINATION")
+
+    report["orientation"] = (
+        animate_multi_character_coordinated(
+            scene,
+            actors,
+            manifest,
+            timeline,
+            coordination_data
+        )
+    )
+
+    audit_gestures(scene, actors, "05_orientation")
+
+    report["orientation_spacing"] = verify_spacing(
+        scene, actors
+    )
+
+    print("STAGE 7: ACTIVE SPEAKER GAZE")
+
+    report["gaze"] = animate_multi_character_gaze(
+        scene,
+        actors,
+        manifest,
+        timeline,
+        active_speaker_awareness=True
+    )
+
+    print("STAGE 8: FINAL VERIFICATION")
+
+    audit_gestures(scene, actors, "06_final")
+
+    report["final_spacing"] = verify_spacing(
+        scene, actors, rearrange=False
+    )
+
+    report["final_sync"] = verify_shared_playback(
+        scene,
+        actors,
+        manifest,
+        timeline,
+        cues
+    )
+
+    for stage in (
+        "animation",
+        "listener",
+        "pelvis",
+        "idle",
+        "orientation",
+        "gaze"
+    ):
+        require(
+            report[stage]["failed"] == 0,
+            f"{stage} animation failed"
+        )
+
+    require(
+        report["orientation"]["maximum_composition_error"]
+        <= TOLERANCE,
+        "Rotation composition error"
+    )
+
+    require(
+        report["final_sync"]["maximum_sync_error"]
+        <= TOLERANCE,
+        "Audio synchronization error"
+    )
+
+    require(
+        len(get_audio_strips(scene)) == 1,
+        "Expected exactly one audio track"
+    )
+
+    names = [
+        obj.name
+        for actor in actors
+        for obj in actor["controllers"]
+    ]
+
+    require(
+        len(names) == len(set(names)),
+        "Duplicate controller names"
+    )
+
+    report["summary"] = {
+        "actors": count,
+        "frames": total,
+        "fps": manifest["fps"],
+        "actor_frames": total * count,
+        "controllers": len(names),
+        "audio_tracks": len(get_audio_strips(scene)),
+        "collision_frames":
+            report["final_spacing"]["collision_frames"],
+        "minimum_safe_gap":
+            report["final_spacing"]["minimum_horizontal_gap"],
+        "maximum_sync_error":
+            report["final_sync"]["maximum_sync_error"],
+        "failed": 0
+    }
+
+    scene.frame_set(1)
+    bpy.context.view_layer.update()
+
+    print("TOONFORGE PRODUCTION ANIMATION SUCCESS")
+
+    return actors, report

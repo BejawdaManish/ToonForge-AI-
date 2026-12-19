@@ -52,3 +52,20 @@ config/registry/character_cache.json
 # Local miscellaneous files
 /GameUserSettings.ini
 /Untitled.txt
+# AI voice environments
+/venv_parler/
+/venv_parler312/
+
+# Local development backups
+*.backup.py
+*.bak
+
+# Temporary source exports
+/*_source.txt
+/*_diagnostics.txt
+/*_results.txt
+
+# Generated Blender assets
+/assets/environments/
+/assets/characters/character_*.blend
+/assets/animations/character_motion.blend

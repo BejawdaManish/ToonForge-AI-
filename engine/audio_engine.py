@@ -34,6 +34,15 @@ MODELS = {
     "B": "en_US-ryan-medium"
 }
 
+HINDI_MODELS = {
+    "A": "hi_IN-pratham-medium",
+    "B": "hi_IN-priyamvada-medium"
+}
+
+LANGUAGE = "en"
+
+VOICE_CACHE = {}
+
 VALID_SHAPES = set("XABCDEFGH")
 
 
@@ -51,7 +60,7 @@ def validate_tools():
     if not RHUBARB.is_file():
         raise RuntimeError("Rhubarb not found")
 
-    for model in MODELS.values():
+    for model in (HINDI_MODELS if LANGUAGE == 'hi' else MODELS).values():
 
         model_path = VOICES / (model + ".onnx")
 
@@ -74,34 +83,33 @@ def validate_tools():
 
 def generate_speech(text, speaker, destination):
 
-    if speaker not in MODELS:
+    from piper import PiperVoice
+
+    models = HINDI_MODELS if LANGUAGE == "hi" else MODELS
+
+    if speaker not in models:
         raise ValueError(f"Unsupported speaker: {speaker}")
 
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Empty dialogue")
 
-    model = VOICES / (MODELS[speaker] + ".onnx")
+    model = models[speaker]
 
-    subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "piper",
-            "-m",
-            str(model),
-            "-f",
-            str(destination)
-        ],
-        input=text.strip() + "\n",
-        text=True,
-        encoding="utf-8",
-        check=True
-    )
+    if model not in VOICE_CACHE:
+        VOICE_CACHE[model] = PiperVoice.load(
+            str(VOICES / (model + ".onnx"))
+        )
 
-    if not destination.is_file():
-        raise RuntimeError("Speech generation failed")
+    voice = VOICE_CACHE[model]
 
-    print("SPEECH GENERATED:", speaker)
+    with wave.open(str(destination), "wb") as wav:
+        voice.synthesize_wav(text.strip(), wav)
+
+    with wave.open(str(destination), "rb") as wav:
+        if wav.getnframes() == 0:
+            raise RuntimeError("Empty speech generated")
+
+    print("SPEECH GENERATED:", speaker, LANGUAGE)
 
 
 # =====================================
@@ -150,6 +158,7 @@ def extract_cues(audio_path, cue_path):
     subprocess.run(
         [
             str(RHUBARB),
+            "-r", "phonetic" if LANGUAGE == "hi" else "pocketSphinx",
             "-f", "json",
             "-o", str(cue_path),
             str(audio_path)
@@ -446,6 +455,8 @@ def generate_audio(dialogue, folder):
 
 def main():
 
+    global LANGUAGE
+
     parser = argparse.ArgumentParser()
 
     group = parser.add_mutually_exclusive_group(
@@ -462,7 +473,15 @@ def main():
         action="store_true"
     )
 
+    parser.add_argument(
+        "--language",
+        choices=["en", "hi"],
+        default="en"
+    )
+
     args = parser.parse_args()
+
+    LANGUAGE = args.language
 
     if args.test:
 
@@ -481,18 +500,47 @@ def main():
 
         folder = OUTPUT / "test"
 
+        if LANGUAGE == "hi":
+
+            dialogue = [
+                {
+                    "speaker": "A",
+                    "text": "\u0928\u092e\u0938\u094d\u0924\u0947\u0964",
+                    "emotion": "happy"
+                },
+                {
+                    "speaker": "B",
+                    "text": "\u0906\u092a \u0915\u0948\u0938\u0947 \u0939\u0948\u0902\u0964",
+                    "emotion": "happy"
+                }
+            ]
+
+            folder = OUTPUT / "test_hi"
+
     else:
 
-        if not STORY.is_file():
-            raise FileNotFoundError(STORY)
+        story_path = (
+            STORY.with_name("story_hi.json")
+            if LANGUAGE == "hi"
+            else STORY
+        )
+
+        if not story_path.is_file():
+            raise FileNotFoundError(story_path)
 
         story = json.loads(
-            STORY.read_text(encoding="utf-8-sig")
+            story_path.read_text(encoding="utf-8-sig")
         )
 
         dialogue = story["dialogue"]
 
-        folder = OUTPUT / "story"
+        folder = OUTPUT / (
+            "story_hi" if LANGUAGE == "hi" else "story"
+        )
+
+        print("STORY:", story["title"])
+        print("LANGUAGE:", LANGUAGE)
+        print("DIALOGUE LINES:", len(dialogue))
 
     generate_audio(dialogue, folder)
 

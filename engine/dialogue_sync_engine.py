@@ -34,7 +34,7 @@ ASSETS = ROOT / "assets/characters/templates"
 AUDIO = ROOT / "outputs/universal_audio"
 OUTPUT = ROOT / "outputs/dialogue_sync"
 
-TRANSITION_TIME = 0.04
+TRANSITION_TIME = 0.015
 
 
 # =====================================
@@ -156,6 +156,10 @@ def get_speaker_pose(cues, speaker, time):
             continue
 
         current = get_shape(cue["value"])
+
+        # Preserve the resting mouth during silence.
+        if cue["value"] == "X":
+            return current
 
         previous = get_shape("X")
         following = get_shape("X")

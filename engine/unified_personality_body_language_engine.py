@@ -144,6 +144,36 @@ class UnifiedPersonalityBodyLanguageEngine:
             strength=mapping["strength"]
         )
 
+
+        # Expressive forward speaking gestures.
+        import os
+
+        if (
+            os.getenv("TOONFORGE_EXPRESSIVE") == "1"
+            and role == "speaker"
+            and self.profile.enabled("gestures")
+        ):
+            for side in ("Left", "Right"):
+
+                for joint in ("shoulder", "elbow", "wrist"):
+
+                    key = f"{side}_{joint}"
+                    x, y, z = offsets[key]
+
+                    if joint == "shoulder":
+                        x *= 1.8
+                        y *= 0.65
+
+                    elif joint == "elbow":
+                        x *= 2.5
+                        y *= 0.65
+
+                    else:
+                        x *= 1.5
+                        y *= 1.5
+
+                    offsets[key] = (x, y, z)
+
         rotations = {}
 
         for key, controller in (
