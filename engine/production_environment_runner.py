@@ -1,0 +1,231 @@
+import bpy
+import sys
+import json
+import argparse
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+sys.path.insert(0, str(ROOT / "engine"))
+
+from production_config import (
+    ProductionConfig,
+    ENVIRONMENTS
+)
+
+from production_environment_engine import (
+    build_environment
+)
+
+
+def run_environment(config):
+
+    config.prepare()
+
+    source = (
+        config.animation /
+        "cinematic_conversation.blend"
+    )
+
+    story = json.loads(
+        config.story.read_text(encoding="utf-8-sig")
+    )
+
+    environment = story["environment"]
+
+    if environment not in ENVIRONMENTS:
+        raise ValueError("Unsupported environment")
+
+    destination = (
+        config.scenes / f"{environment}.blend"
+    )
+
+    report_path = (
+        config.reports / "environment_report.json"
+    )
+
+    report_path.unlink(missing_ok=True)
+
+    bpy.ops.wm.open_mainfile(filepath=str(source))
+
+    scene = bpy.context.scene
+
+    if scene.get("toonforge_episode") != config.episode_id:
+        raise RuntimeError("Episode mismatch")
+
+    scene.frame_set(scene.frame_start)
+
+    original_frames = (
+        scene.frame_start,
+        scene.frame_end
+    )
+
+    original_markers = sorted(
+        (m.frame, m.camera.name)
+        for m in scene.timeline_markers
+        if m.camera
+    )
+
+    original_controllers = {
+        obj.name for obj in scene.objects
+        if obj.type == "EMPTY"
+    }
+
+    build_environment(scene, environment)
+
+    scene.render.engine = "BLENDER_EEVEE_NEXT"
+
+    scene.render.resolution_x = config.resolution[0]
+    scene.render.resolution_y = config.resolution[1]
+    scene.render.resolution_percentage = 100
+
+    scene.render.image_settings.file_format = "PNG"
+
+    scene.render.threads_mode = "FIXED"
+    scene.render.threads = config.threads
+
+    scene.render.filepath = str(
+        config.frames / "frame_"
+    )
+
+    current_markers = sorted(
+        (m.frame, m.camera.name)
+        for m in scene.timeline_markers
+        if m.camera
+    )
+
+    if original_markers != current_markers:
+        raise RuntimeError("Camera markers changed")
+
+    if original_frames != (
+        scene.frame_start,
+        scene.frame_end
+    ):
+        raise RuntimeError("Animation range changed")
+
+    current_controllers = {
+        obj.name for obj in scene.objects
+        if obj.type == "EMPTY"
+    }
+
+    if not original_controllers.issubset(
+        current_controllers
+    ):
+        raise RuntimeError("Missing controllers")
+
+    room_objects = [
+        obj for obj in scene.objects
+        if obj.name.startswith("Room_")
+        and obj.type == "MESH"
+    ]
+
+    lights = [
+        obj for obj in scene.objects
+        if obj.type == "LIGHT"
+    ]
+
+    if not room_objects:
+        raise RuntimeError("Environment geometry missing")
+
+    if len(lights) != 3:
+        raise RuntimeError("Lighting setup failed")
+
+    scene.frame_set(scene.frame_start)
+
+    bpy.context.preferences.filepaths.save_version = 0
+
+    bpy.ops.wm.save_as_mainfile(
+        filepath=str(destination)
+    )
+
+    # Render three preview images.
+
+    preview_frames = {
+        "wide": scene.frame_start
+    }
+
+    for frame, camera in current_markers:
+
+        if camera == "Production_Close_A":
+            preview_frames.setdefault("speaker_A", frame + 5)
+
+        elif camera == "Production_Close_B":
+            preview_frames.setdefault("speaker_B", frame + 5)
+
+    previews = {}
+
+    for name, frame in preview_frames.items():
+
+        scene.frame_set(frame)
+
+        path = config.renders / f"preview_{name}.png"
+
+        scene.render.filepath = str(path)
+
+        bpy.ops.render.render(write_still=True)
+
+        if not path.is_file():
+            raise RuntimeError("Preview render failed")
+
+        previews[name] = str(path)
+
+    report = {
+        "episode": config.episode_id,
+        "environment": environment,
+        "summary": {
+            "environment_objects": len(room_objects),
+            "lights": len(lights),
+            "camera_markers": len(current_markers),
+            "frames": scene.frame_end - scene.frame_start + 1,
+            "controllers_preserved": len(original_controllers),
+            "previews": len(previews),
+            "resolution": list(config.resolution),
+            "failed": 0
+        },
+        "blend": str(destination),
+        "previews": previews
+    }
+
+    temporary = report_path.with_suffix(".tmp")
+
+    temporary.write_text(
+        json.dumps(report, indent=4),
+        encoding="utf-8"
+    )
+
+    temporary.replace(report_path)
+
+    print("=" * 60)
+    print("PRODUCTION ENVIRONMENT SUMMARY")
+    print("=" * 60)
+
+    for key, value in report["summary"].items():
+        print(key.upper(), ":", value)
+
+    print("BLEND:", destination)
+    print("REPORT:", report_path)
+    print("TOONFORGE PRODUCTION ENVIRONMENT SUCCESS")
+
+
+def main():
+
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument("--episode", required=True)
+
+    args = parser.parse_args(
+        sys.argv[sys.argv.index("--") + 1:]
+        if "--" in sys.argv else []
+    )
+
+    config = ProductionConfig(
+        episode_id=args.episode,
+        language="en"
+    )
+
+    run_environment(config)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,4 +1,4 @@
-﻿import bpy
+import bpy
 import sys
 import json
 import time
@@ -9,6 +9,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 sys.path.insert(0, str(ROOT / "engine"))
+
+from regression_fixture_expectations import expected_playback_counts
 
 from multi_character_loader import load_character
 
@@ -194,11 +196,11 @@ for character_id in templates:
 
             assert len(get_audio_strips(scene)) == 1
 
-            assert playback["speaking_checks"] == 113
+            assert playback["speaking_checks"] == expected_playback_counts(manifest, timeline, len(actors))["speaking_checks"]
 
-            assert playback["silence_checks"] == 155
+            assert playback["silence_checks"] == expected_playback_counts(manifest, timeline, len(actors))["silence_checks"]
 
-            assert playback["transition_checks"] == 4
+            assert playback["transition_checks"] == expected_playback_counts(manifest, timeline, len(actors))["transition_checks"]
 
             assert playback["maximum_sync_error"] < 0.0001
 
@@ -208,11 +210,11 @@ for character_id in templates:
                     "actor_statistics"
                 ][actor["actor_id"]]
 
-                assert stats["head_keyframes"] == 134
+                assert stats["head_keyframes"] == manifest["total_frames"]
 
-                assert stats["gesture_keyframes"] == 804
+                assert stats["gesture_keyframes"] == manifest["total_frames"] * 6
 
-                assert stats["facial_frames"] == 134
+                assert stats["facial_frames"] == manifest["total_frames"]
 
                 assert stats["speaker_frames"] > 0
 
@@ -333,7 +335,7 @@ assert summary["failed"] == 0
 
 assert summary["passed"] == 22
 
-assert summary["actor_frames"] == 5896
+assert summary["actor_frames"] == manifest["total_frames"] * 2 * summary["total_tests"]
 
 assert summary["controllers"] == 616
 

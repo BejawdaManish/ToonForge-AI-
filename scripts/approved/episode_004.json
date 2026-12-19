@@ -1,0 +1,48 @@
+{
+    "title": "AI Did My Homework",
+    "environment": "classroom",
+    "dialogue": [
+        {
+            "speaker": "A",
+            "text": "Your homework was surprisingly perfect today.",
+            "emotion": "surprised",
+            "action": "gesture",
+            "camera": "close_up"
+        },
+        {
+            "speaker": "B",
+            "text": "Thank you, sir. I worked really hard.",
+            "emotion": "happy",
+            "action": "nod",
+            "camera": "close_up"
+        },
+        {
+            "speaker": "A",
+            "text": "Then why does it say, As an AI?",
+            "emotion": "confused",
+            "action": "gesture",
+            "camera": "close_up"
+        },
+        {
+            "speaker": "B",
+            "text": "That's my new writing style, sir.",
+            "emotion": "neutral",
+            "action": "talk",
+            "camera": "close_up"
+        },
+        {
+            "speaker": "A",
+            "text": "Fine. Solve the same problem right now.",
+            "emotion": "angry",
+            "action": "gesture",
+            "camera": "close_up"
+        },
+        {
+            "speaker": "B",
+            "text": "Sorry, sir. I've reached my daily limit.",
+            "emotion": "confused",
+            "action": "gesture",
+            "camera": "close_up"
+        }
+    ]
+}

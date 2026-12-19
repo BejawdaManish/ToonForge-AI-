@@ -1,0 +1,650 @@
+import sys
+import json
+import time
+import shutil
+import argparse
+import subprocess
+
+from production_config import ProductionConfig, ROOT
+
+from manual_story_engine import (
+    load_manual_story,
+    import_manual_story
+)
+
+from production_recovery_engine import (
+    STAGES,
+    verify_stage,
+    inspect_production,
+    fingerprint
+)
+
+
+def stage_commands(config, prompt):
+
+    python = sys.executable
+    blender = shutil.which("blender") or "blender"
+
+    engine = ROOT / "engine"
+
+    episode = [
+        "--episode",
+        config.episode_id
+    ]
+
+    def python_command(script, extra=None):
+
+        return [
+            python,
+            str(engine / script),
+            *episode,
+            *(extra or [])
+        ]
+
+    def blender_command(script, extra=None):
+
+        return [
+            blender,
+            "-b",
+            "--python-exit-code", "1",
+            "--python",
+            str(engine / script),
+            "--",
+            *episode,
+            *(extra or [])
+        ]
+
+    return {
+
+        "story": python_command(
+            "production_story_engine.py",
+            [
+                "--language", "en",
+                "--model", config.model,
+                "--prompt", prompt or ""
+            ]
+        ),
+
+        "audio": python_command(
+            "production_audio_engine.py"
+        ),
+
+        "cast": python_command(
+            "production_cast_engine.py",
+            ["--prompt", prompt or ""]
+        ),
+
+        "animation": blender_command(
+            "production_animation_runner.py",
+            ["--threads", str(config.threads)]
+        ),
+
+        "camera": blender_command(
+            "production_camera_engine.py"
+        ),
+
+        "environment": blender_command(
+            "production_environment_runner.py"
+        ),
+
+        "render": blender_command(
+            "production_render_engine.py",
+            ["--threads", str(config.threads)]
+        ),
+
+        "subtitle": python_command(
+            "production_subtitle_engine.py"
+        ),
+
+        "quality": python_command(
+            "production_quality_engine.py"
+        )
+    }
+
+
+def stage_outputs(config, stage):
+
+    outputs = {
+
+        "story": [
+            config.story
+        ],
+
+        "audio": [
+            config.audio / "audio_manifest.json",
+            config.audio / "conversation.wav",
+            config.audio / "timeline.json",
+            config.audio / "mouth_cues.json"
+        ],
+
+        "cast": [
+            config.cast
+        ],
+
+        "animation": [
+            config.animation / "conversation.blend",
+            config.reports / "animation_report.json"
+        ],
+
+        "camera": [
+            config.animation /
+            "cinematic_conversation.blend",
+            config.reports / "camera_report.json"
+        ],
+
+        "environment": [
+            config.reports / "environment_report.json"
+        ],
+
+        "render": [
+            config.renders / "raw_video.mp4",
+            config.reports / "render_report.json"
+        ],
+
+        "subtitle": [
+            config.subtitles / "conversation.srt",
+            config.renders / "subtitled_video.mp4",
+            config.reports / "subtitle_report.json"
+        ],
+
+        "quality": [
+            config.reports / "quality_report.json"
+        ]
+    }
+
+    paths = list(outputs[stage])
+
+    if stage == "environment":
+
+        story = json.loads(
+            config.story.read_text(
+                encoding="utf-8-sig"
+            )
+        )
+
+        paths.append(
+            config.scenes /
+            f"{story['environment']}.blend"
+        )
+
+    return paths
+
+
+def stage_fingerprints(config, stage):
+
+    return {
+        str(path.relative_to(config.root)):
+        fingerprint(path)
+        for path in stage_outputs(config, stage)
+    }
+
+
+def save_checkpoint(config, checkpoint):
+
+    destination = (
+        config.reports / "checkpoint.json"
+    )
+
+    temporary = destination.with_suffix(".tmp")
+
+    temporary.write_text(
+        json.dumps(checkpoint, indent=4),
+        encoding="utf-8"
+    )
+
+    temporary.replace(destination)
+
+
+def load_checkpoint(config):
+
+    path = config.reports / "checkpoint.json"
+
+    if path.is_file():
+
+        checkpoint = json.loads(
+            path.read_text(encoding="utf-8-sig")
+        )
+
+        if checkpoint["episode"] != config.episode_id:
+            raise RuntimeError("Checkpoint episode mismatch")
+
+        return checkpoint
+
+    return {
+        "episode": config.episode_id,
+        "status": "NEW",
+        "current_stage": None,
+        "prompt": None,
+        "stages": {
+            stage: {
+                "status": "PENDING",
+                "fingerprints": {}
+            }
+            for stage in STAGES
+        }
+    }
+
+
+def resolve_prompt(config, checkpoint, prompt):
+
+    if prompt:
+        return prompt
+
+    if checkpoint.get("prompt"):
+        return checkpoint["prompt"]
+
+    if config.cast.is_file():
+
+        cast = json.loads(
+            config.cast.read_text(
+                encoding="utf-8-sig"
+            )
+        )
+
+        return cast.get("prompt")
+
+    return None
+
+
+def find_recovery_stage(config, checkpoint):
+
+    for stage in STAGES:
+
+        record = checkpoint["stages"][stage]
+
+        if record["status"] != "COMPLETED":
+            return stage
+
+        try:
+
+            verify_stage(config, stage)
+
+            actual = stage_fingerprints(
+                config, stage
+            )
+
+            if actual != record["fingerprints"]:
+
+                print(
+                    "ARTIFACT CHANGE DETECTED:",
+                    stage
+                )
+
+                return stage
+
+        except Exception as error:
+
+            print("INVALID STAGE:", stage)
+            print("REASON:", error)
+
+            return stage
+
+    return None
+
+
+def initialize_checkpoint(config, checkpoint):
+
+    inspection = inspect_production(config)
+
+    if inspection["status"] != "HEALTHY":
+
+        raise RuntimeError(
+            "Cannot adopt unhealthy production"
+        )
+
+    for stage in STAGES:
+
+        verify_stage(config, stage)
+
+        checkpoint["stages"][stage] = {
+            "status": "COMPLETED",
+            "fingerprints": stage_fingerprints(
+                config, stage
+            ),
+            "adopted": True
+        }
+
+        print("CHECKPOINT ADOPTED:", stage)
+
+    checkpoint["status"] = "COMPLETED"
+    checkpoint["current_stage"] = None
+
+    save_checkpoint(config, checkpoint)
+
+    return checkpoint
+
+
+def run_pipeline(
+    config,
+    prompt=None,
+    adopt_existing=False,
+    from_stage=None,
+    dry_run=False,
+    story_file=None
+):
+
+    started = time.perf_counter()
+
+    config.prepare()
+
+    checkpoint = load_checkpoint(config)
+
+    resolved_prompt = resolve_prompt(
+        config,
+        checkpoint,
+        prompt
+    )
+
+    if (
+        prompt
+        and checkpoint.get("prompt")
+        and prompt != checkpoint["prompt"]
+    ):
+
+        from_stage = "story"
+
+    checkpoint["prompt"] = resolved_prompt
+
+    if story_file is not None:
+
+        if adopt_existing:
+            raise RuntimeError(
+                "Cannot combine manual import with adoption"
+            )
+
+        if not resolved_prompt:
+            raise RuntimeError(
+                "Manual import requires a character prompt"
+            )
+
+        manual_story = load_manual_story(
+            story_file,
+            config.language
+        )
+
+        if (
+            checkpoint.get("story_mode") != "MANUAL"
+            or checkpoint.get("manual_story") != manual_story
+        ):
+            from_stage = "story"
+
+        checkpoint["story_mode"] = "MANUAL"
+        checkpoint["manual_story"] = manual_story
+
+    story_mode = checkpoint.get(
+        "story_mode", "AUTOMATIC"
+    )
+
+    if story_mode not in ("MANUAL", "AUTOMATIC"):
+        raise RuntimeError("Invalid story mode")
+
+    if (
+        story_mode == "MANUAL"
+        and not checkpoint.get("manual_story")
+    ):
+        raise RuntimeError(
+            "Manual story missing from checkpoint"
+        )
+
+    print("STORY MODE:", story_mode)
+
+    print("=" * 60)
+    print("TOONFORGE CHECKPOINT EXECUTION ENGINE")
+    print("=" * 60)
+
+    print("EPISODE:", config.episode_id)
+
+    if adopt_existing:
+
+        if dry_run or from_stage:
+            raise RuntimeError(
+                "Adoption cannot be combined with "
+                "dry-run or forced recovery"
+            )
+
+        initialize_checkpoint(
+            config,
+            checkpoint
+        )
+
+        print("TOONFORGE CHECKPOINT ADOPTION SUCCESS")
+
+        return checkpoint
+
+    recovery_stage = find_recovery_stage(
+        config,
+        checkpoint
+    )
+
+    if from_stage:
+
+        if recovery_stage is None:
+
+            recovery_stage = from_stage
+
+        else:
+
+            recovery_stage = STAGES[min(
+                STAGES.index(recovery_stage),
+                STAGES.index(from_stage)
+            )]
+
+    if recovery_stage is None:
+
+        print("ALL STAGES ALREADY COMPLETED")
+        print("NO REGENERATION REQUIRED")
+        print("TOONFORGE CHECKPOINT RESUME SUCCESS")
+
+        return checkpoint
+
+    recovery_index = STAGES.index(recovery_stage)
+
+    execution_plan = STAGES[recovery_index:]
+
+    print("RESUME FROM:", recovery_stage)
+
+    print("EXECUTION PLAN:")
+
+    for stage in execution_plan:
+        print(" -", stage)
+
+    if dry_run:
+
+        print("DRY RUN: NO PRODUCTION FILES MODIFIED")
+
+        return checkpoint
+
+    if (
+        ("story" in execution_plan
+         or "cast" in execution_plan)
+        and not resolved_prompt
+    ):
+
+        raise RuntimeError(
+            "Original prompt required. "
+            "Supply --prompt."
+        )
+
+    commands = stage_commands(
+        config,
+        resolved_prompt
+    )
+
+    # Invalidate downstream checkpoint records.
+
+    for stage in execution_plan:
+
+        checkpoint["stages"][stage] = {
+            "status": "PENDING",
+            "fingerprints": {}
+        }
+
+    checkpoint["status"] = "RUNNING"
+
+    save_checkpoint(config, checkpoint)
+
+    executed = []
+
+    for stage in execution_plan:
+
+        stage_started = time.perf_counter()
+
+        checkpoint["current_stage"] = stage
+
+        checkpoint["stages"][stage]["status"] = (
+            "RUNNING"
+        )
+
+        save_checkpoint(config, checkpoint)
+
+        print("\n" + "=" * 60)
+        print("EXECUTING STAGE:", stage.upper())
+        print("=" * 60)
+
+        try:
+
+            if stage == "story" and story_mode == "MANUAL":
+
+                import_manual_story(
+                    config,
+                    checkpoint["manual_story"]
+                )
+
+            else:
+
+                subprocess.run(
+                    commands[stage],
+                    cwd=str(ROOT),
+                    check=True
+                )
+
+            verify_stage(config, stage)
+
+            hashes = stage_fingerprints(
+                config,
+                stage
+            )
+
+            checkpoint["stages"][stage] = {
+                "status": "COMPLETED",
+                "fingerprints": hashes,
+                "execution_time": round(
+                    time.perf_counter()
+                    - stage_started,
+                    3
+                )
+            }
+
+            executed.append(stage)
+
+            save_checkpoint(config, checkpoint)
+
+            print("STAGE COMPLETED:", stage)
+
+        except BaseException as error:
+
+            checkpoint["status"] = "FAILED"
+
+            checkpoint["stages"][stage] = {
+                "status": "FAILED",
+                "fingerprints": {},
+                "error": str(error)
+            }
+
+            save_checkpoint(config, checkpoint)
+
+            print("STAGE FAILED:", stage)
+            print("ERROR:", error)
+            print("RESUME AVAILABLE FROM:", stage)
+
+            raise
+
+    checkpoint["status"] = "COMPLETED"
+    checkpoint["current_stage"] = None
+
+    checkpoint["last_execution"] = {
+        "executed_stages": executed,
+        "skipped_stages": list(
+            STAGES[:recovery_index]
+        ),
+        "execution_time": round(
+            time.perf_counter() - started,
+            3
+        )
+    }
+
+    save_checkpoint(config, checkpoint)
+
+    print("\n" + "=" * 60)
+    print("CHECKPOINT EXECUTION SUMMARY")
+    print("=" * 60)
+
+    print("EXECUTED:", len(executed))
+    print("SKIPPED:", recovery_index)
+    print("FAILED:", 0)
+    print("STATUS:", checkpoint["status"])
+
+    print("TOONFORGE CHECKPOINT EXECUTION SUCCESS")
+
+    return checkpoint
+
+
+def main():
+
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument(
+        "--episode",
+        required=True
+    )
+
+    parser.add_argument("--prompt")
+    parser.add_argument("--story-file")
+
+    parser.add_argument(
+        "--threads",
+        type=int,
+        default=8
+    )
+
+    parser.add_argument(
+        "--model",
+        default="qwen2.5:7b"
+    )
+
+    parser.add_argument(
+        "--adopt-existing",
+        action="store_true"
+    )
+
+    parser.add_argument(
+        "--from-stage",
+        choices=STAGES
+    )
+
+    parser.add_argument(
+        "--dry-run",
+        action="store_true"
+    )
+
+    args = parser.parse_args()
+
+    config = ProductionConfig(
+        episode_id=args.episode,
+        language="en",
+        threads=args.threads,
+        model=args.model
+    )
+
+    run_pipeline(
+        config,
+        prompt=args.prompt,
+        adopt_existing=args.adopt_existing,
+        from_stage=args.from_stage,
+        dry_run=args.dry_run,
+        story_file=args.story_file
+    )
+
+
+if __name__ == "__main__":
+    main()

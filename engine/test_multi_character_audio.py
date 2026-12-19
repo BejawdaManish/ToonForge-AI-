@@ -1,4 +1,4 @@
-﻿import bpy
+import bpy
 import sys
 import json
 import time
@@ -8,6 +8,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 sys.path.insert(0, str(ROOT / "engine"))
+
+from regression_fixture_expectations import expected_playback_counts
 
 from multi_character_loader import load_character
 
@@ -108,13 +110,13 @@ playback = verify_shared_playback(
     cues
 )
 
-assert playback["speaking_checks"] == 113
+assert playback["speaking_checks"] == expected_playback_counts(manifest, timeline, len(actors))["speaking_checks"]
 
-assert playback["silence_checks"] == 155
+assert playback["silence_checks"] == expected_playback_counts(manifest, timeline, len(actors))["silence_checks"]
 
 assert playback["gap_frames"] == 21
 
-assert playback["transition_checks"] == 4
+assert playback["transition_checks"] == expected_playback_counts(manifest, timeline, len(actors))["transition_checks"]
 
 assert (
     playback["speaking_checks"]

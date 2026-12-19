@@ -1,0 +1,221 @@
+import argparse
+import json
+from pathlib import Path
+
+from production_config import ProductionConfig, ROOT
+from production_story_engine import validate_story
+from character_selection_engine import select_characters
+from character_library_engine import load_library
+from character_cache_engine import check_cache
+from character_cache_recovery_engine import ensure_character_ready
+
+
+VOICE_MODELS = {
+    "A": "en_US-ryan-medium",
+    "B": "en_US-lessac-medium"
+}
+
+
+def generate_production_cast(config, prompt):
+
+    config.prepare()
+
+    if not config.story.is_file():
+        raise FileNotFoundError(config.story)
+
+    story = json.loads(
+        config.story.read_text(encoding="utf-8-sig")
+    )
+
+    validate_story(story, config.language)
+
+    speakers = sorted({
+        line["speaker"]
+        for line in story["dialogue"]
+    })
+
+    if speakers != ["A", "B"]:
+        raise RuntimeError("Expected exactly two speakers")
+
+    print("=" * 60)
+    print("TOONFORGE PRODUCTION CAST")
+    print("=" * 60)
+
+    print("EPISODE:", config.episode_id)
+    print("TITLE:", story["title"])
+    print("PROMPT:", prompt)
+
+    selected = select_characters(
+        prompt,
+        limit=len(speakers)
+    )
+
+    if len(selected) != len(speakers):
+        raise RuntimeError(
+            "Unable to identify exactly two characters"
+        )
+
+    library = load_library()
+
+    characters = []
+
+    for speaker, character in zip(speakers, selected):
+
+        character_id = character["id"]
+
+        if character_id not in library:
+            raise RuntimeError(
+                f"Unknown character: {character_id}"
+            )
+
+        recovery = ensure_character_ready(character_id)
+
+        entry = load_library()[character_id]
+
+        asset = Path(entry["asset"])
+
+        if not asset.is_file():
+            raise FileNotFoundError(asset)
+
+        if asset.stat().st_size <= 0:
+            raise RuntimeError(
+                f"Empty character asset: {character_id}"
+            )
+
+        cache_status = check_cache(entry)
+
+        if cache_status not in ("VALID", "UNTRACKED"):
+            raise RuntimeError(
+                f"Character cache requires attention: "
+                f"{character_id} - {cache_status}"
+            )
+
+        voice = VOICE_MODELS[speaker]
+
+        voice_path = ROOT / "assets" / "voices" / (
+            voice + ".onnx"
+        )
+
+        voice_config = voice_path.with_suffix(
+            ".onnx.json"
+        )
+
+        if not voice_path.is_file():
+            raise FileNotFoundError(voice_path)
+
+        if not voice_config.is_file():
+            raise FileNotFoundError(voice_config)
+
+        characters.append({
+            "speaker": speaker,
+            "actor_id": speaker,
+            "id": character_id,
+            "character_id": character_id,
+            "name": entry["name"],
+            "matched_role": character["matched_role"],
+            "personality": entry["personality"],
+            "voice_model": voice,
+            "asset": asset.relative_to(ROOT).as_posix(),
+            "asset_exists": True,
+            "asset_size_mb": round(
+                asset.stat().st_size / (1024 * 1024),
+                2
+            ),
+            "cache_status": cache_status,
+            "cache_recovery": recovery
+        })
+
+        print("\nSPEAKER:", speaker)
+        print("CHARACTER:", character_id)
+        print("PERSONALITY:", entry["personality"])
+        print("VOICE:", voice)
+        print("CACHE:", cache_status)
+        print("ASSET EXISTS: PASSED")
+
+    ids = {
+        character["character_id"]
+        for character in characters
+    }
+
+    if len(ids) != len(characters):
+        raise RuntimeError("Duplicate character selection")
+
+    manifest = {
+        "project": "ToonForge-AI",
+        "version": "1.0",
+        "episode": config.episode_id,
+        "title": story["title"],
+        "language": config.language,
+        "environment": story["environment"],
+        "prompt": prompt,
+        "total_characters": len(characters),
+        "cache_recovery_summary": {
+            "reused": sum(
+                c["cache_recovery"]["action"] == "REUSED"
+                for c in characters
+            ),
+            "recovered": sum(
+                c["cache_recovery"]["action"] == "RECOVERED"
+                for c in characters
+            )
+        },
+        "characters": characters
+    }
+
+    temporary = config.cast.with_suffix(".tmp")
+
+    temporary.write_text(
+        json.dumps(
+            manifest,
+            indent=4,
+            ensure_ascii=False
+        ),
+        encoding="utf-8"
+    )
+
+    temporary.replace(config.cast)
+
+    print("\n" + "=" * 60)
+    print("PRODUCTION CAST SUMMARY")
+    print("=" * 60)
+
+    print("EPISODE:", config.episode_id)
+    print("CHARACTERS:", len(characters))
+    print("UNIQUE CHARACTERS:", len(ids))
+    print("SPEAKERS:", len(speakers))
+    print("OUTPUT:", config.cast)
+    print("CAST VALIDATION: PASSED")
+    print("TOONFORGE PRODUCTION CAST SUCCESS")
+
+    return manifest
+
+
+def main():
+
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument(
+        "--episode",
+        required=True
+    )
+
+    parser.add_argument(
+        "--prompt",
+        required=True
+    )
+
+    args = parser.parse_args()
+
+    config = ProductionConfig(
+        episode_id=args.episode,
+        language="en"
+    )
+
+    generate_production_cast(
+        config,
+        args.prompt
+    )
+
+
+if __name__ == "__main__":
+    main()
