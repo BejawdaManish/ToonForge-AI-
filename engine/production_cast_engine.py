@@ -204,11 +204,17 @@ def main():
         required=True
     )
 
+    parser.add_argument(
+        "--language",
+        choices=["en", "hi"],
+        default="en"
+    )
+
     args = parser.parse_args()
 
     config = ProductionConfig(
         episode_id=args.episode,
-        language="en"
+        language=args.language
     )
 
     generate_production_cast(

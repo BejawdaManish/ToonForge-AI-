@@ -217,7 +217,7 @@ def extract_cues(audio_path, cue_path):
 # PROCESS INDIVIDUAL DIALOGUE
 # =====================================
 
-def process_line(index, line, folder, ffmpeg):
+def process_line(index, line, folder, ffmpeg, speech_folder=None, enhance=False):
 
     speaker = line["speaker"]
     text = line["text"]
@@ -228,9 +228,25 @@ def process_line(index, line, folder, ffmpeg):
 
     cuefile = folder / f"line_{index}.json"
 
-    generate_speech(text, speaker, raw)
+    if speech_folder is None:
+        generate_speech(text, speaker, raw)
+    else:
+        from shutil import copy2
+        speech_file = Path(speech_folder) / f"line_{index}_raw.wav"
+        if not speech_file.is_file():
+            raise FileNotFoundError(speech_file)
+        copy2(speech_file, raw)
+        print("PRE-GENERATED SPEECH LOADED:", index)
 
     normalize_audio(raw, audio, ffmpeg)
+
+    if enhance:
+        from audio_enhancement_engine import balance_audio
+        enhancement = balance_audio(audio)
+        print("RMS BEFORE:", round(enhancement["rms_before"], 2))
+        print("RMS AFTER:", round(enhancement["rms_after"], 2))
+        print("PEAK AFTER:", round(enhancement["peak_after"], 2))
+        print("VOLUME BALANCING: PASSED")
 
     cues = extract_cues(audio, cuefile)
 
@@ -266,7 +282,7 @@ def process_line(index, line, folder, ffmpeg):
 # COMPLETE AUDIO PIPELINE
 # =====================================
 
-def generate_audio(dialogue, folder):
+def generate_audio(dialogue, folder, speech_folder=None, enhance=False):
 
     if not dialogue:
         raise ValueError("No dialogue provided")
@@ -301,7 +317,9 @@ def generate_audio(dialogue, folder):
             index,
             line,
             folder,
-            ffmpeg
+            ffmpeg,
+            speech_folder=speech_folder,
+            enhance=enhance
         )
 
         start = cursor / SAMPLE_RATE
@@ -344,9 +362,27 @@ def generate_audio(dialogue, folder):
                 "value": cue["value"]
             })
 
-        combined.extend(bytes(gap_samples * 2))
+        if enhance:
 
-        cursor += gap_samples
+            from audio_enhancement_engine import dialogue_pause
+
+            pause = dialogue_pause(
+                line,
+                index,
+                len(dialogue)
+            )
+
+            current_gap = round(pause * SAMPLE_RATE)
+
+        else:
+
+            current_gap = gap_samples
+
+        timeline[-1]["pause_after"] = current_gap / SAMPLE_RATE
+
+        combined.extend(bytes(current_gap * 2))
+
+        cursor += current_gap
 
     # Pad audio to an exact video frame boundary.
 

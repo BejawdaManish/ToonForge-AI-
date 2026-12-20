@@ -246,6 +246,12 @@ def main():
         default=8
     )
 
+    parser.add_argument(
+        "--language",
+        choices=["en", "hi"],
+        default="en"
+    )
+
     args = parser.parse_args(
         sys.argv[sys.argv.index("--") + 1:]
         if "--" in sys.argv else []
@@ -253,7 +259,7 @@ def main():
 
     config = ProductionConfig(
         episode_id=args.episode,
-        language="en",
+        language=args.language,
         threads=args.threads
     )
 

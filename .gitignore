@@ -69,3 +69,5 @@ config/registry/character_cache.json
 /assets/environments/
 /assets/characters/character_*.blend
 /assets/animations/character_motion.blend
+!assets/audio/music/*.wav
+!assets/audio/sfx/*.wav

@@ -1,5 +1,6 @@
 
 import re
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +18,7 @@ ENVIRONMENTS = (
 )
 
 SUPPORTED_LANGUAGES = ("en", "hi")
+SUPPORTED_VOICE_BACKENDS = ("piper", "indic-parler")
 
 
 @dataclass(frozen=True)
@@ -31,6 +33,7 @@ class ProductionConfig:
     expressive: bool = True
     preview: bool = False
     model: str = "qwen2.5:7b"
+    voice_backend: str = "piper"
 
     def __post_init__(self):
 
@@ -41,6 +44,9 @@ class ProductionConfig:
 
         if self.language not in SUPPORTED_LANGUAGES:
             raise ValueError("Unsupported language")
+
+        if self.voice_backend not in SUPPORTED_VOICE_BACKENDS:
+            raise ValueError("Unsupported voice backend")
 
         if self.fps != 30:
             raise ValueError("Currently only 30 FPS is supported")
@@ -105,6 +111,11 @@ class ProductionConfig:
 
     @property
     def parler_python(self):
+        configured = os.environ.get("TOONFORGE_PARLER_PYTHON")
+
+        if configured:
+            return Path(configured)
+
         return (
             ROOT / "venv_parler312"
             / "Scripts" / "python.exe"

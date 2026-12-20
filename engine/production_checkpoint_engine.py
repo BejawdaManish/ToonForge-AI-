@@ -29,7 +29,9 @@ def stage_commands(config, prompt):
 
     episode = [
         "--episode",
-        config.episode_id
+        config.episode_id,
+        "--language",
+        config.language
     ]
 
     def python_command(script, extra=None):
@@ -59,14 +61,14 @@ def stage_commands(config, prompt):
         "story": python_command(
             "production_story_engine.py",
             [
-                "--language", "en",
                 "--model", config.model,
                 "--prompt", prompt or ""
             ]
         ),
 
         "audio": python_command(
-            "production_audio_engine.py"
+            "production_audio_engine.py",
+            ["--voice-backend", config.voice_backend]
         ),
 
         "cast": python_command(
@@ -153,6 +155,23 @@ def stage_outputs(config, stage):
     }
 
     paths = list(outputs[stage])
+
+    if stage == "audio":
+
+        manifest_path = config.audio / "audio_manifest.json"
+
+        if manifest_path.is_file():
+
+            manifest = json.loads(
+                manifest_path.read_text(encoding="utf-8-sig")
+            )
+
+            if manifest.get("audio_mixing", False):
+
+                paths.extend([
+                    config.audio / "conversation_mixed.wav",
+                    config.audio / "mix_report.json"
+                ])
 
     if stage == "environment":
 
@@ -627,11 +646,24 @@ def main():
         action="store_true"
     )
 
+    parser.add_argument(
+        "--language",
+        choices=["en", "hi"],
+        default="en"
+    )
+
+    parser.add_argument(
+        "--voice-backend",
+        choices=["piper", "indic-parler"],
+        default="piper"
+    )
+
     args = parser.parse_args()
 
     config = ProductionConfig(
         episode_id=args.episode,
-        language="en",
+        voice_backend=args.voice_backend,
+        language=args.language,
         threads=args.threads,
         model=args.model
     )

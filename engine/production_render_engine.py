@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "engine"))
 from production_config import ProductionConfig
 
 
-def render_episode(config):
+def render_episode(config, reuse_frames=None):
 
     started = time.perf_counter()
 
@@ -54,7 +54,11 @@ def render_episode(config):
         story["environment"] + ".blend"
     )
 
-    audio = config.audio / manifest["audio"]
+    from production_audio_validator import resolve_production_audio
+
+    audio = resolve_production_audio(config, manifest)
+
+    print("RENDER AUDIO SOURCE:", audio.name)
 
     destination = config.renders / "raw_video.mp4"
 
@@ -116,39 +120,74 @@ def render_episode(config):
     scene.render.use_sequencer = False
     scene.render.film_transparent = False
 
-    # Create an isolated folder for this render.
+    if reuse_frames is not None:
 
-    frame_folder = config.frames / (
-        "render_" + str(time.time_ns())
-    )
+        frame_folder = Path(reuse_frames).resolve()
 
-    frame_folder.mkdir(
-        parents=True,
-        exist_ok=False
-    )
+        if not frame_folder.is_dir():
+            raise FileNotFoundError(frame_folder)
 
-    scene.render.filepath = str(
-        frame_folder / "frame_"
-    )
+        if frame_folder.parent != config.frames.resolve():
+            raise RuntimeError("Frame folder outside episode")
 
-    scene.frame_set(scene.frame_start)
+        expected = {
+            f"frame_{frame:04d}.png"
+            for frame in range(
+                scene.frame_start,
+                scene.frame_end + 1
+            )
+        }
 
-    print("TOTAL FRAMES:", total_frames)
-    print("FPS:", fps)
-    print("RESOLUTION:", config.resolution)
-    print("FRAME FOLDER:", frame_folder)
+        actual = {
+            path.name
+            for path in frame_folder.glob("*.png")
+        }
 
-    # Stage 3: Render animation
+        if actual != expected:
+            raise RuntimeError("Frame sequence mismatch")
 
-    print("\nSTAGE 3: RENDERING ANIMATION")
+        render_time = 0.0
 
-    render_started = time.perf_counter()
+        print("FRAME RECOVERY MODE: ENABLED")
+        print("REUSING FRAMES:", len(actual))
+        print("RENDERING SKIPPED")
+        print("FRAME FOLDER:", frame_folder)
 
-    bpy.ops.render.render(animation=True)
+    else:
 
-    render_time = round(
-        time.perf_counter() - render_started, 3
-    )
+        # Create an isolated folder for this render.
+
+        frame_folder = config.frames / (
+            "render_" + str(time.time_ns())
+        )
+
+        frame_folder.mkdir(
+            parents=True,
+            exist_ok=False
+        )
+
+        scene.render.filepath = str(
+            frame_folder / "frame_"
+        )
+
+        scene.frame_set(scene.frame_start)
+
+        print("TOTAL FRAMES:", total_frames)
+        print("FPS:", fps)
+        print("RESOLUTION:", config.resolution)
+        print("FRAME FOLDER:", frame_folder)
+
+        # Stage 3: Render animation
+
+        print("\nSTAGE 3: RENDERING ANIMATION")
+
+        render_started = time.perf_counter()
+
+        bpy.ops.render.render(animation=True)
+
+        render_time = round(
+            time.perf_counter() - render_started, 3
+        )
 
     # Stage 4: Verify every rendered frame
 
@@ -183,6 +222,7 @@ def render_episode(config):
 
     command = [
         ffmpeg,
+        "-nostdin",
         "-y",
         "-framerate", str(fps),
         "-start_number", str(scene.frame_start),
@@ -196,7 +236,7 @@ def render_episode(config):
         "-crf", "18",
         "-pix_fmt", "yuv420p",
         "-c:a", "aac",
-        "-b:a", "192k",
+        "-b:a", "128k",
         "-movflags", "+faststart",
         str(temporary_video)
     ]
@@ -290,6 +330,7 @@ def render_episode(config):
     subprocess.run(
         [
             ffmpeg,
+            "-nostdin",
             "-v", "error",
             "-xerror",
             "-i", str(temporary_video),
@@ -314,6 +355,7 @@ def render_episode(config):
             "resolution": list(config.resolution),
             "duration": duration,
             "audio_duration": audio_duration,
+            "audio_source": audio.name,
             "video_codec": video["codec_name"],
             "audio_codec": audio_stream["codec_name"],
             "video_streams": len(video_streams),
@@ -371,6 +413,17 @@ def main():
         default=8
     )
 
+    parser.add_argument(
+        "--language",
+        choices=["en", "hi"],
+        default="en"
+    )
+
+    parser.add_argument(
+        "--reuse-frames",
+        default=None
+    )
+
     args = parser.parse_args(
         sys.argv[sys.argv.index("--") + 1:]
         if "--" in sys.argv else []
@@ -378,11 +431,11 @@ def main():
 
     config = ProductionConfig(
         episode_id=args.episode,
-        language="en",
+        language=args.language,
         threads=args.threads
     )
 
-    render_episode(config)
+    render_episode(config, args.reuse_frames)
 
 
 if __name__ == "__main__":

@@ -147,6 +147,29 @@ def run_quality_control(config):
             required["mouth_cues"]
         )["mouthCues"]
 
+        from production_audio_validator import resolve_production_audio
+
+        selected_audio = resolve_production_audio(config, manifest)
+
+        if manifest.get("audio_mixing", False):
+
+            check(
+                "Mixed audio validation",
+                selected_audio.name == "conversation_mixed.wav",
+                "audio"
+            )
+
+            render_report = read_json(
+                config.reports / "render_report.json"
+            )
+
+            check(
+                "Renderer used mixed audio",
+                render_report["summary"].get("audio_source")
+                == selected_audio.name,
+                "render"
+            )
+
         frames = manifest["total_frames"]
 
         duration = manifest["duration"]
@@ -297,6 +320,10 @@ def run_quality_control(config):
     try:
 
         animation = reports["animation"]["summary"]
+        from camera_report_validator import validate_camera_report
+
+        validate_camera_report(reports["camera"])
+
         camera = reports["camera"]["summary"]
         environment = reports["environment"]["summary"]
         render = reports["render"]["summary"]
@@ -335,7 +362,11 @@ def run_quality_control(config):
 
         check(
             "Camera count",
-            camera["cameras"] == 3,
+            camera["cameras"] == (
+                7 if reports["camera"].get(
+                    "camera_version"
+                ) == "V4" else 3
+            ),
             "camera"
         )
 
@@ -348,7 +379,13 @@ def run_quality_control(config):
         check(
             "Camera marker consistency",
             camera["total_markers"]
-            == camera["dialogue_cuts"] + 1,
+            == (
+                camera["total_shots"]
+                if reports["camera"].get(
+                    "camera_version"
+                ) == "V4"
+                else camera["dialogue_cuts"] + 1
+            ),
             "camera"
         )
 
@@ -684,11 +721,17 @@ def main():
         required=True
     )
 
+    parser.add_argument(
+        "--language",
+        choices=["en", "hi"],
+        default="en"
+    )
+
     args = parser.parse_args()
 
     config = ProductionConfig(
         episode_id=args.episode,
-        language="en"
+        language=args.language
     )
 
     run_quality_control(config)

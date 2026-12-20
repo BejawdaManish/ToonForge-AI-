@@ -147,10 +147,18 @@ def run_environment(config):
 
     for frame, camera in current_markers:
 
-        if camera == "Production_Close_A":
+        if camera in (
+            "Production_Close_A",
+            "Production_Cinematic_Close_A",
+            "Production_Cinematic_Reaction_A"
+        ):
             preview_frames.setdefault("speaker_A", frame + 5)
 
-        elif camera == "Production_Close_B":
+        elif camera in (
+            "Production_Close_B",
+            "Production_Cinematic_Close_B",
+            "Production_Cinematic_Reaction_B"
+        ):
             preview_frames.setdefault("speaker_B", frame + 5)
 
     previews = {}
@@ -214,6 +222,12 @@ def main():
 
     parser.add_argument("--episode", required=True)
 
+    parser.add_argument(
+        "--language",
+        choices=["en", "hi"],
+        default="en"
+    )
+
     args = parser.parse_args(
         sys.argv[sys.argv.index("--") + 1:]
         if "--" in sys.argv else []
@@ -221,7 +235,7 @@ def main():
 
     config = ProductionConfig(
         episode_id=args.episode,
-        language="en"
+        language=args.language
     )
 
     run_environment(config)

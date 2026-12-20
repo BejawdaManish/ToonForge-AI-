@@ -113,6 +113,33 @@ def verify_stage(config, stage):
             config.audio / "audio_manifest.json"
         )
 
+        from production_audio_validator import resolve_production_audio
+
+        requested_backend = manifest.get(
+            "requested_voice_backend", "piper"
+        )
+
+        require(
+            requested_backend == config.voice_backend,
+            "Requested voice backend mismatch"
+        )
+
+        actual_backend = manifest.get(
+            "voice_backend", "piper"
+        )
+
+        require(
+            actual_backend == requested_backend
+            or (
+                requested_backend == "indic-parler"
+                and actual_backend == "piper"
+                and manifest.get("fallback_used") is True
+            ),
+            "Invalid actual voice backend"
+        )
+
+        resolve_production_audio(config, manifest)
+
         timeline = read_json(
             config.audio / "timeline.json"
         )
@@ -236,8 +263,20 @@ def verify_stage(config, stage):
             "Camera frame mismatch"
         )
 
+        from camera_report_validator import validate_camera_report
+
+        camera_report = read_json(
+            config.reports / "camera_report.json"
+        )
+
+        validate_camera_report(camera_report)
+
         require(
-            summary["cameras"] == 3,
+            summary["cameras"] == (
+                7 if camera_report.get(
+                    "camera_version"
+                ) == "V4" else 3
+            ),
             "Camera count mismatch"
         )
 
@@ -507,11 +546,24 @@ def main():
         choices=STAGES
     )
 
+    parser.add_argument(
+        "--language",
+        choices=["en", "hi"],
+        default="en"
+    )
+
+    parser.add_argument(
+        "--voice-backend",
+        choices=["piper", "indic-parler"],
+        default="piper"
+    )
+
     args = parser.parse_args()
 
     config = ProductionConfig(
         episode_id=args.episode,
-        language="en"
+        voice_backend=args.voice_backend,
+        language=args.language
     )
 
     report = inspect_production(

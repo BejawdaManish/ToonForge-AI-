@@ -294,7 +294,7 @@ def main():
 
     parser.add_argument(
         "--language",
-        choices=["en"],
+        choices=["en", "hi"],
         default="en"
     )
 

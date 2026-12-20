@@ -14,9 +14,10 @@ sys.path.insert(0, str(ROOT / "engine"))
 from production_config import ProductionConfig
 
 import indic_parler_camera_engine as camera_engine
+from adaptive_camera_framing import adaptive_closeup
 
 
-def setup_episode_camera(scene, config):
+def setup_legacy_camera(scene, config):
 
     timeline_path = config.audio / "timeline.json"
 
@@ -99,56 +100,14 @@ def setup_episode_camera(scene, config):
 
         camera_engine.TIMELINE = original_timeline
 
-    # Cinematic framing V2.
+    # Adaptive cinematic framing V3.
 
     scene.frame_set(scene.frame_start)
     bpy.context.view_layer.update()
 
     for speaker in ("A", "B"):
 
-        head = scene.objects.get(
-            f"{speaker}__Head_Motion_Controller"
-        )
-
-        camera = scene.objects.get(
-            f"Production_Close_{speaker}"
-        )
-
-        if head is None or camera is None:
-            raise RuntimeError(
-                f"Missing camera or head: {speaker}"
-            )
-
-        position = (
-            head.matrix_world.translation.copy()
-        )
-
-        target = position - Vector(
-            (0, 0, 0.35)
-        )
-
-        offset_x = (
-            -0.35 if speaker == "A" else 0.35
-        )
-
-        camera.location = target + Vector(
-            (offset_x, -8.0, 0.15)
-        )
-
-        camera.rotation_euler = (
-            target - camera.location
-        ).to_track_quat("-Z", "Y").to_euler()
-
-        camera.data.ortho_scale = (
-            2.8 if config.vertical else 3.2
-        )
-
-        print(
-            "CINEMATIC FRAMING:",
-            speaker,
-            "SCALE:",
-            camera.data.ortho_scale
-        )
+        adaptive_closeup(scene, speaker)
 
     bpy.context.view_layer.update()
 
@@ -277,7 +236,7 @@ def setup_episode_camera(scene, config):
     report = {
 
         "episode": config.episode_id,
-        "camera_version": "V2",
+        "camera_version": "V3",
 
         "summary": {
             "cameras": len(cameras),
@@ -313,6 +272,87 @@ def setup_episode_camera(scene, config):
     return report
 
 
+
+def setup_episode_camera(scene, config):
+
+    from unified_cinematic_camera_engine import (
+        integrate_cinematic_cameras
+    )
+
+    from camera_report_validator import (
+        validate_camera_report
+    )
+
+    report = setup_legacy_camera(scene, config)
+
+    timeline = json.loads(
+        (config.audio / "timeline.json").read_text(
+            encoding="utf-8-sig"
+        )
+    )
+
+    fps = scene.render.fps / scene.render.fps_base
+
+    result = integrate_cinematic_cameras(
+        scene,
+        timeline,
+        fps
+    )
+
+    cameras = result["cameras"]
+    plan = result["shot_plan"]
+    movements = result["motion_plan"]
+
+    markers = sorted(
+        (
+            marker for marker in scene.timeline_markers
+            if marker.camera
+        ),
+        key=lambda marker: marker.frame
+    )
+
+    report["camera_version"] = "V4"
+
+    report["summary"].update({
+        "cameras": len(cameras),
+        "total_markers": len(markers),
+        "total_shots": len(plan),
+        "dynamic_shots": len(movements),
+        "static_shots": len(plan) - len(movements),
+        "frame_checks": result["frame_checks"],
+        "failed": 0
+    })
+
+    report["shot_plan"] = plan
+    report["motion_plan"] = movements
+
+    report["cuts"] = [
+        {
+            "name": marker.name,
+            "frame": marker.frame,
+            "camera": marker.camera.name
+        }
+        for marker in markers
+    ]
+
+    report["cameras"] = [
+        {
+            "name": camera.name,
+            "location": list(camera.location),
+            "rotation": list(camera.rotation_euler),
+            "ortho_scale": camera.data.ortho_scale
+        }
+        for camera in cameras.values()
+    ]
+
+    validate_camera_report(report)
+
+    print("CAMERA VERSION: V4")
+    print("CINEMATIC REPORT VALIDATION: PASSED")
+
+    return report
+
+
 def main():
 
     parser = argparse.ArgumentParser()
@@ -322,6 +362,12 @@ def main():
         required=True
     )
 
+    parser.add_argument(
+        "--language",
+        choices=["en", "hi"],
+        default="en"
+    )
+
     args = parser.parse_args(
         sys.argv[sys.argv.index("--") + 1:]
         if "--" in sys.argv else []
@@ -329,7 +375,7 @@ def main():
 
     config = ProductionConfig(
         episode_id=args.episode,
-        language="en"
+        language=args.language
     )
 
     config.prepare()

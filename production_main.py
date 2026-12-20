@@ -252,8 +252,14 @@ def main():
     parser.add_argument("--story-file")
 
     parser.add_argument(
+        "--voice-backend",
+        choices=["piper", "indic-parler"],
+        default="piper"
+    )
+
+    parser.add_argument(
         "--language",
-        choices=["en"],
+        choices=["en", "hi"],
         default="en"
     )
 
@@ -291,7 +297,8 @@ def main():
         language=args.language,
         vertical=args.vertical,
         threads=args.threads,
-        model=args.model
+        model=args.model,
+        voice_backend=args.voice_backend
     )
 
     produce_video(

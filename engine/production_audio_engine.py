@@ -1,5 +1,8 @@
 import argparse
 import json
+import subprocess
+import tempfile
+from pathlib import Path
 
 import audio_engine as engine
 
@@ -9,8 +12,8 @@ from production_story_engine import validate_story
 
 def generate_production_audio(config):
 
-    if config.language != "en":
-        raise ValueError("Production audio currently supports English only")
+    if config.voice_backend == "indic-parler" and config.language != "hi":
+        raise ValueError("Indic Parler currently supports Hindi production only")
 
     if not config.story.is_file():
         raise FileNotFoundError(config.story)
@@ -19,12 +22,12 @@ def generate_production_audio(config):
         config.story.read_text(encoding="utf-8-sig")
     )
 
-    validate_story(story, "en")
+    validate_story(story, config.language)
 
     config.prepare()
 
-    # English voice configuration
-    engine.LANGUAGE = "en"
+    # Bilingual voice configuration
+    engine.LANGUAGE = config.language
 
     engine.MODELS = {
         "A": "en_US-ryan-medium",
@@ -41,14 +44,185 @@ def generate_production_audio(config):
     print("EPISODE:", config.episode_id)
     print("TITLE:", story["title"])
     print("LANGUAGE:", config.language)
-    print("VOICE A:", engine.MODELS["A"])
-    print("VOICE B:", engine.MODELS["B"])
+    voices = (
+        engine.HINDI_MODELS
+        if config.language == "hi"
+        else engine.MODELS
+    )
+
+    print("VOICE BACKEND:", config.voice_backend)
+    print("VOICE A:", voices["A"])
+    print("VOICE B:", voices["B"])
     print("DIALOGUES:", len(story["dialogue"]))
 
-    manifest = engine.generate_audio(
-        story["dialogue"],
-        config.audio
+    requested_backend = config.voice_backend
+    actual_backend = requested_backend
+    fallback_reason = None
+
+    if requested_backend == "indic-parler":
+
+        with tempfile.TemporaryDirectory(
+            prefix="parler_",
+            dir=str(config.voices)
+        ) as temporary:
+
+            speech_folder = Path(temporary) / "speech"
+
+            try:
+
+                if not config.parler_python.is_file():
+                    raise FileNotFoundError(config.parler_python)
+
+                worker = (
+                    Path(__file__).resolve().parent
+                    / "indic_parler_speech_worker.py"
+                )
+
+                subprocess.run(
+                    [
+                        str(config.parler_python),
+                        "-u",
+                        str(worker),
+                        "--story",
+                        str(config.story),
+                        "--output",
+                        str(speech_folder)
+                    ],
+                    check=True
+                )
+
+                report = json.loads(
+                    (speech_folder / "voice_report.json")
+                    .read_text(encoding="utf-8-sig")
+                )
+
+                if len(report["lines"]) != len(story["dialogue"]):
+                    raise RuntimeError("Voice report dialogue mismatch")
+
+                for index, (actual, expected) in enumerate(
+                    zip(report["lines"], story["dialogue"])
+                ):
+
+                    if actual["index"] != index:
+                        raise RuntimeError("Voice index mismatch")
+
+                    for key in ("speaker", "text", "emotion"):
+
+                        if actual[key] != expected[key]:
+                            raise RuntimeError(
+                                f"Voice report mismatch: {key}"
+                            )
+
+                    if not (
+                        speech_folder / f"line_{index}_raw.wav"
+                    ).is_file():
+                        raise RuntimeError("Missing generated speech")
+
+                (config.reports / "voice_report.json").write_text(
+                    json.dumps(
+                        report,
+                        indent=4,
+                        ensure_ascii=False
+                    ),
+                    encoding="utf-8"
+                )
+
+            except (
+                OSError,
+                subprocess.SubprocessError,
+                RuntimeError,
+                ValueError,
+                KeyError,
+                TypeError
+            ) as error:
+
+                actual_backend = "piper"
+                fallback_reason = str(error)
+
+                print("INDIC PARLER FAILED:", error)
+                print("AUTOMATIC FALLBACK: PIPER")
+
+            if actual_backend == "indic-parler":
+
+                manifest = engine.generate_audio(
+                    story["dialogue"],
+                    config.audio,
+                    speech_folder=speech_folder,
+                    enhance=config.expressive
+                )
+
+            else:
+
+                manifest = engine.generate_audio(
+                    story["dialogue"],
+                    config.audio,
+                    enhance=config.expressive
+                )
+
+    else:
+
+        manifest = engine.generate_audio(
+            story["dialogue"],
+            config.audio,
+            enhance=config.expressive
+        )
+
+    manifest["audio_enhancements"] = config.expressive
+    manifest["requested_voice_backend"] = requested_backend
+    manifest["voice_backend"] = actual_backend
+    manifest["fallback_used"] = actual_backend != requested_backend
+    manifest["fallback_reason"] = fallback_reason
+
+    if config.expressive:
+
+        from audio_mixing_engine import mix_audio
+
+        mix_report = mix_audio(
+            config.audio,
+            config.audio / "conversation_mixed.wav"
+        )
+
+        if mix_report["status"] != "PASSED":
+            raise RuntimeError("Audio mixing failed")
+
+        if mix_report["total_frames"] != manifest["total_frames"]:
+            raise RuntimeError("Mixed audio frame mismatch")
+
+        if mix_report["total_cues"] != manifest["total_cues"]:
+            raise RuntimeError("Mixed audio cue mismatch")
+
+        manifest["audio_mixing"] = True
+        manifest["mixed_audio"] = "conversation_mixed.wav"
+        manifest["mix_report"] = "mix_report.json"
+        manifest["sound_effects"] = len(mix_report["effects"])
+
+        import hashlib
+
+        manifest["mixed_audio_sha256"] = hashlib.sha256(
+            (config.audio / "conversation_mixed.wav").read_bytes()
+        ).hexdigest()
+
+    else:
+
+        manifest["audio_mixing"] = False
+        manifest["mixed_audio"] = None
+        manifest["mix_report"] = None
+        manifest["sound_effects"] = 0
+
+    manifest_path = config.audio / "audio_manifest.json"
+
+    temporary = manifest_path.with_suffix(".tmp")
+
+    temporary.write_text(
+        json.dumps(manifest, indent=4, ensure_ascii=False),
+        encoding="utf-8"
     )
+
+    temporary.replace(manifest_path)
+
+    print("REQUESTED BACKEND:", requested_backend)
+    print("ACTUAL BACKEND:", actual_backend)
+    print("FALLBACK USED:", manifest["fallback_used"])
 
     if manifest["total_lines"] != len(story["dialogue"]):
         raise RuntimeError("Dialogue count mismatch")
@@ -77,11 +251,24 @@ def main():
         required=True
     )
 
+    parser.add_argument(
+        "--language",
+        choices=["en", "hi"],
+        default="en"
+    )
+
+    parser.add_argument(
+        "--voice-backend",
+        choices=["piper", "indic-parler"],
+        default="piper"
+    )
+
     args = parser.parse_args()
 
     config = ProductionConfig(
         episode_id=args.episode,
-        language="en"
+        language=args.language,
+        voice_backend=args.voice_backend
     )
 
     generate_production_audio(config)

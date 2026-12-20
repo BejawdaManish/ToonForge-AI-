@@ -40,7 +40,7 @@ def generate(prompt,model):
     raise RuntimeError('Model failed validation after three attempts: '+error)
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--prompt',required=True); p.add_argument('--model',default='qwen2.5:3b'); args=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument('--prompt',required=True); p.add_argument('--model',default='qwen2.5:7b'); args=p.parse_args()
     story=generate(args.prompt,args.model)
     out=ROOT/'outputs'/'stories'/'story.json'; out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(story,indent=2,ensure_ascii=False),encoding='utf-8')
