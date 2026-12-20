@@ -18,7 +18,7 @@ output = ROOT / "outputs/phase12_camera_framing_v2"
 if not source.is_file():
     raise FileNotFoundError(source)
 
-output.mkdir(parents=True, exist_ok=False)
+output.mkdir(parents=True, exist_ok=True)
 
 bpy.ops.wm.open_mainfile(filepath=str(source))
 

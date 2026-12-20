@@ -155,10 +155,21 @@ class ManualStoryRegression(unittest.TestCase):
                     exist_ok=True
                 )
 
-                path.write_text(
-                    f"Simulated artifact: {stage}",
-                    encoding="utf-8"
-                )
+                if path.name == "audio_manifest.json":
+
+                    path.write_text(
+                        json.dumps({
+                            "audio_mixing": False
+                        }, indent=4),
+                        encoding="utf-8"
+                    )
+
+                else:
+
+                    path.write_text(
+                        f"Simulated artifact: {stage}",
+                        encoding="utf-8"
+                    )
 
 
     def verify_stage(self, config, stage):

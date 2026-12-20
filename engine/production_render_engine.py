@@ -107,6 +107,12 @@ def render_episode(config, reuse_frames=None):
 
     scene.render.engine = "BLENDER_EEVEE_NEXT"
 
+    # Balanced rendering profile.
+    scene.eevee.taa_render_samples = 32
+
+    print("RENDER PROFILE: BALANCED")
+    print("RENDER SAMPLES:", scene.eevee.taa_render_samples)
+
     scene.render.resolution_x = config.resolution[0]
     scene.render.resolution_y = config.resolution[1]
     scene.render.resolution_percentage = 100
@@ -364,6 +370,8 @@ def render_episode(config, reuse_frames=None):
                 destination.stat().st_size / (1024 * 1024),
                 2
             ),
+            "render_profile": "BALANCED" if reuse_frames is None else "REUSED",
+            "render_samples": 32 if reuse_frames is None else None,
             "render_time": render_time,
             "execution_time": round(
                 time.perf_counter() - started, 3

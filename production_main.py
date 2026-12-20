@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "engine"))
 
 from production_config import ProductionConfig
+from production_storage_engine import cleanup_render_frames
 
 from production_checkpoint_engine import (
     run_pipeline,
@@ -74,7 +75,8 @@ def produce_video(
     prompt=None,
     from_stage=None,
     dry_run=False,
-    story_file=None
+    story_file=None,
+    keep_frames=False
 ):
 
     started = time.perf_counter()
@@ -213,6 +215,29 @@ def produce_video(
 
     temporary.replace(report_path)
 
+    if keep_frames:
+        print("STORAGE CLEANUP: DISABLED BY USER")
+    else:
+        try:
+            storage = cleanup_render_frames(
+                config,
+                dry_run=False
+            )
+
+            print(
+                "STORAGE FILES DELETED:",
+                storage["deleted_files"]
+            )
+
+            print(
+                "STORAGE RECOVERED MB:",
+                storage["recovered_mb"]
+            )
+
+        except Exception as error:
+            print("STORAGE CLEANUP BLOCKED:", error)
+
+
     print("\n" + "=" * 65)
     print("TOONFORGE FINAL PRODUCTION SUMMARY")
     print("=" * 65)
@@ -290,6 +315,12 @@ def main():
         action="store_true"
     )
 
+    parser.add_argument(
+        "--keep-frames",
+        action="store_true",
+        help="Preserve temporary rendering frames"
+    )
+
     args = parser.parse_args()
 
     config = ProductionConfig(
@@ -306,7 +337,8 @@ def main():
         prompt=args.prompt,
         from_stage=args.from_stage,
         dry_run=args.dry_run,
-        story_file=args.story_file
+        story_file=args.story_file,
+        keep_frames=args.keep_frames
     )
 
 
