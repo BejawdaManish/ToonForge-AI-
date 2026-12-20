@@ -57,6 +57,43 @@ def generate_production_cast(config, prompt):
 
     library = load_library()
 
+    audio_manifest_path = config.audio / "audio_manifest.json"
+
+    if not audio_manifest_path.is_file():
+        raise FileNotFoundError(audio_manifest_path)
+
+    audio_manifest = json.loads(
+        audio_manifest_path.read_text(encoding="utf-8-sig")
+    )
+
+    backend = audio_manifest.get("voice_backend", "piper")
+
+    selected_voices = audio_manifest.get("selected_voices")
+
+    if selected_voices is None:
+
+        if backend == "indic-parler":
+            selected_voices = {"A": "Aman", "B": "Rani"}
+
+        elif config.language == "hi":
+            selected_voices = {
+                "A": "hi_IN-pratham-medium",
+                "B": "hi_IN-priyamvada-medium"
+            }
+
+        else:
+            selected_voices = VOICE_MODELS
+
+    if set(selected_voices) != {"A", "B"}:
+        raise RuntimeError("Invalid audio voice mapping")
+
+    if "voices" in story:
+        if backend != "indic-parler":
+            raise RuntimeError("Custom voice backend mismatch")
+
+        if selected_voices != story["voices"]:
+            raise RuntimeError("Custom voice mapping mismatch")
+
     characters = []
 
     for speaker, character in zip(speakers, selected):
@@ -90,21 +127,21 @@ def generate_production_cast(config, prompt):
                 f"{character_id} - {cache_status}"
             )
 
-        voice = VOICE_MODELS[speaker]
+        voice = selected_voices[speaker]
 
-        voice_path = ROOT / "assets" / "voices" / (
-            voice + ".onnx"
-        )
+        if backend == "piper":
 
-        voice_config = voice_path.with_suffix(
-            ".onnx.json"
-        )
+            voice_path = ROOT / "assets" / "voices" / (
+                voice + ".onnx"
+            )
 
-        if not voice_path.is_file():
-            raise FileNotFoundError(voice_path)
+            voice_config = voice_path.with_suffix(".onnx.json")
 
-        if not voice_config.is_file():
-            raise FileNotFoundError(voice_config)
+            if not voice_path.is_file():
+                raise FileNotFoundError(voice_path)
+
+            if not voice_config.is_file():
+                raise FileNotFoundError(voice_config)
 
         characters.append({
             "speaker": speaker,
@@ -115,6 +152,7 @@ def generate_production_cast(config, prompt):
             "matched_role": character["matched_role"],
             "personality": entry["personality"],
             "voice_model": voice,
+            "voice_backend": backend,
             "asset": asset.relative_to(ROOT).as_posix(),
             "asset_exists": True,
             "asset_size_mb": round(

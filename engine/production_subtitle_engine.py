@@ -3,7 +3,7 @@ import math
 import time
 import shutil
 import argparse
-import textwrap
+from subtitle_text_engine import resolve_subtitle_text, format_subtitle
 import subprocess
 
 from production_config import ProductionConfig
@@ -90,7 +90,7 @@ def generate_subtitles(config):
         raise FileNotFoundError(source)
 
     print("=" * 60)
-    print("TOONFORGE ENGLISH SUBTITLE ENGINE")
+    print("TOONFORGE MULTILINGUAL SUBTITLE ENGINE")
     print("=" * 60)
 
     print("EPISODE:", config.episode_id)
@@ -163,26 +163,8 @@ def generate_subtitles(config):
 
         previous_end = end_ms
 
-        text = textwrap.fill(
-            line["text"],
-            width=34,
-            break_long_words=False,
-            break_on_hyphens=False
-        )
-
-        if len(text.splitlines()) > 2:
-
-            text = textwrap.fill(
-                line["text"],
-                width=40,
-                break_long_words=False,
-                break_on_hyphens=False
-            )
-
-        if len(text.splitlines()) > 2:
-            raise RuntimeError(
-                "Subtitle exceeds two-line limit"
-            )
+        display_text = resolve_subtitle_text(expected, config.language)
+        text = format_subtitle(display_text)
 
         if index == len(timeline) - 1:
 
@@ -202,6 +184,7 @@ def generate_subtitles(config):
             "index": index + 1,
             "speaker": line["speaker"],
             "text": line["text"],
+            "subtitle_text": display_text,
             "start": start,
             "end": end,
             "duration": round(end - start, 3)
@@ -214,7 +197,7 @@ def generate_subtitles(config):
             timestamp(end)
         )
 
-        print("TEXT:", line["text"])
+        print("TEXT:", display_text)
 
     destination = (
         config.subtitles / "conversation.srt"
@@ -240,7 +223,9 @@ def generate_subtitles(config):
     style = (
         (
             "FontName=Nirmala UI,"
-            if config.language == "hi"
+            if config.language == "hi" and not all(
+                entry["subtitle_text"].isascii() for entry in entries
+            )
             else "FontName=Arial,"
         )
         +
@@ -267,6 +252,7 @@ def generate_subtitles(config):
     subprocess.run(
         [
             ffmpeg,
+            "-nostdin",
             "-y",
             "-i", str(source.resolve()),
             "-map", "0:v:0",
@@ -363,6 +349,7 @@ def generate_subtitles(config):
     subprocess.run(
         [
             ffmpeg,
+            "-nostdin",
             "-v", "error",
             "-xerror",
             "-i", str(temporary_video),
@@ -404,7 +391,12 @@ def generate_subtitles(config):
         },
         "entries": entries,
         "style": style,
-        "style_version": "V2",
+        "style_version": "V3",
+        "subtitle_script": (
+            "roman_hindi" if config.language == "hi" and all(
+                entry["subtitle_text"].isascii() for entry in entries
+            ) else "original"
+        ),
         "punchline_highlight": True,
         "maximum_subtitle_lines": 2,
         "subtitle_file": str(destination),

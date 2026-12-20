@@ -2,6 +2,8 @@ import argparse
 import json
 import re
 
+from subtitle_text_engine import resolve_subtitle_text, format_subtitle
+
 from production_config import (
     ProductionConfig,
     ENVIRONMENTS
@@ -62,6 +64,9 @@ SCHEMA = {
                         "enum": ["A", "B"]
                     },
                     "text": {
+                        "type": "string"
+                    },
+                    "subtitle_text": {
                         "type": "string"
                     },
                     "emotion": {
@@ -133,6 +138,9 @@ def validate_story(story, language):
 
         if not isinstance(text, str) or not text.strip():
             raise ValueError("Empty dialogue")
+
+        if "subtitle_text" in line:
+            format_subtitle(resolve_subtitle_text(line, language))
 
         words = len(text.split())
 

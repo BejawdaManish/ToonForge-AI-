@@ -310,6 +310,23 @@ def verify_stage(config, stage):
 
     elif stage == "subtitle":
 
+        from subtitle_report_validator import validate_subtitle_report
+
+        try:
+            subtitle_valid = validate_subtitle_report(
+                story,
+                report,
+                config.language
+            )
+        except (ValueError, KeyError, TypeError):
+            subtitle_valid = False
+
+        require(
+            subtitle_valid,
+            "Subtitle content mismatch"
+        )
+
+
         verify_file(
             config.subtitles / "conversation.srt"
         )

@@ -24,6 +24,34 @@ def generate_production_audio(config):
 
     validate_story(story, config.language)
 
+    custom_voices = story.get("voices")
+
+    if custom_voices is not None:
+
+        if config.language != "hi":
+            raise ValueError("Custom Hindi voices require Hindi language")
+
+        if config.voice_backend != "indic-parler":
+            raise ValueError("Custom voices require Indic Parler")
+
+        if not isinstance(custom_voices, dict):
+            raise ValueError("Invalid voice configuration")
+
+        if set(custom_voices) != {"A", "B"}:
+            raise ValueError("Both speaker voices are required")
+
+        allowed = {"Aman", "Rohit", "Rani", "Divya"}
+
+        if any(
+            not isinstance(v, str) or v not in allowed
+            for v in custom_voices.values()
+        ):
+            raise ValueError("Unsupported Hindi voice")
+
+        if custom_voices["A"] == custom_voices["B"]:
+            raise ValueError("Speaker voices must be distinct")
+
+
     config.prepare()
 
     # Bilingual voice configuration
@@ -49,6 +77,14 @@ def generate_production_audio(config):
         if config.language == "hi"
         else engine.MODELS
     )
+
+    piper_voices = dict(voices)
+
+    if config.voice_backend == "indic-parler":
+        voices = custom_voices or {
+            "A": "Aman",
+            "B": "Rani"
+        }
 
     print("VOICE BACKEND:", config.voice_backend)
     print("VOICE A:", voices["A"])
@@ -113,6 +149,9 @@ def generate_production_audio(config):
                                 f"Voice report mismatch: {key}"
                             )
 
+                    if actual["voice"] != voices[expected["speaker"]]:
+                        raise RuntimeError("Selected voice mismatch")
+
                     if not (
                         speech_folder / f"line_{index}_raw.wav"
                     ).is_file():
@@ -135,6 +174,12 @@ def generate_production_audio(config):
                 KeyError,
                 TypeError
             ) as error:
+
+                if custom_voices is not None:
+                    raise RuntimeError(
+                        "Custom voice generation failed. "
+                        "Fallback disabled to preserve character voices."
+                    ) from error
 
                 actual_backend = "piper"
                 fallback_reason = str(error)
@@ -172,6 +217,11 @@ def generate_production_audio(config):
     manifest["voice_backend"] = actual_backend
     manifest["fallback_used"] = actual_backend != requested_backend
     manifest["fallback_reason"] = fallback_reason
+    manifest["selected_voices"] = (
+        voices if actual_backend == "indic-parler"
+        else piper_voices
+    )
+    manifest["strict_voice_selection"] = custom_voices is not None
 
     if config.expressive:
 

@@ -329,6 +329,24 @@ def run_quality_control(config):
         render = reports["render"]["summary"]
         subtitle = reports["subtitle"]["summary"]
 
+        from subtitle_report_validator import validate_subtitle_report
+
+        try:
+            subtitle_content_valid = validate_subtitle_report(
+                story,
+                reports["subtitle"],
+                config.language
+            )
+        except (ValueError, KeyError, TypeError):
+            subtitle_content_valid = False
+
+        check(
+            "Subtitle content consistency",
+            subtitle_content_valid,
+            "subtitle"
+        )
+
+
         check(
             "Animation frame count",
             animation["frames"] == frames,

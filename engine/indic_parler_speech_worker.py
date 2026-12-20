@@ -1,4 +1,4 @@
-﻿import argparse
+import argparse
 import json
 import time
 import wave
@@ -34,6 +34,28 @@ def generate(story_path, output):
     story = json.loads(
         story_path.read_text(encoding="utf-8-sig")
     )
+
+    voices = story.get("voices", VOICES)
+
+    if not isinstance(voices, dict):
+        raise ValueError("Invalid voice configuration")
+
+    if set(voices) != {"A", "B"}:
+        raise ValueError("Both speaker voices are required")
+
+    allowed = {"Aman", "Rohit", "Rani", "Divya"}
+
+    if any(
+        not isinstance(voice, str) or voice not in allowed
+        for voice in voices.values()
+    ):
+        raise ValueError("Unsupported Hindi voice")
+
+    if voices["A"] == voices["B"]:
+        raise ValueError("Speaker voices must be distinct")
+
+    print("VOICE A:", voices["A"])
+    print("VOICE B:", voices["B"])
 
     assert torch.cuda.is_available(), "CUDA unavailable"
 
@@ -80,20 +102,45 @@ def generate(story_path, output):
         text = line["text"]
         emotion = line["emotion"]
 
-        voice = VOICES[speaker]
+        voice = voices[speaker]
 
         style = EMOTIONS.get(
             emotion,
             EMOTIONS["neutral"]
         )
 
+        personalities = {
+            "Aman": (
+                "A young male voice with a natural, casual "
+                "conversational speaking style. Curious and "
+                "expressive, with changing pitch and natural "
+                "questioning intonation."
+            ),
+            "Rohit": (
+                "A young male voice with a playful, confident "
+                "and mischievous conversational speaking style. "
+                "Lively intonation and relaxed comedic delivery."
+            )
+        }
+
+        delivery = {
+            "neutral": "Relaxed speech with natural rhythm.",
+            "happy": "Cheerful speech with lively pitch variation.",
+            "confused": "Hesitant speech with questioning intonation.",
+            "surprised": "Animated speech with expressive emphasis.",
+            "angry": "Firm speech with strong emotional emphasis.",
+            "sad": "Gentle speech with a slower emotional rhythm."
+        }
+
         description = (
-            f"{voice} speaks Hindi with a {style} voice. "
-            "The voice is clear and moderately loud. "
-            "Natural conversational pace. "
-            "Very clear recording with no background noise "
-            "and a close microphone."
+            f"{voice} speaks Hindi. "
+            + personalities.get(voice, style)
+            + " "
+            + delivery.get(emotion, delivery["neutral"])
+            + " Clear audio with no background noise."
         )
+
+        print("VOICE DESCRIPTION:", description)
 
         desc = description_tokenizer(
             description,
@@ -124,7 +171,7 @@ def generate(story_path, output):
                     prompt_attention_mask=prompt.attention_mask,
                     max_new_tokens=512,
                     do_sample=True,
-                    temperature=0.9
+                    temperature=1.0
                 )
 
             audio = (
