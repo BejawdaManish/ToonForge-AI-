@@ -1,4 +1,4 @@
-﻿# ToonForge-AI Installation Guide
+# ToonForge-AI Installation Guide
 
 ## Validated Platform
 
@@ -76,5 +76,19 @@ have completed successfully.
 These dependency versions were captured from the
 working development environments.
 
-Clean-clone installation and asset availability
-validation are pending.
+Clean-clone English production validation completed successfully.
+
+Validation results:
+
+- Python syntax: 346/346 files passed.
+- Storage regression: 14/14 tests passed.
+- Production pipeline: 9/9 stages completed.
+- Production quality: 78/78 checks passed.
+- Final video decoding: passed.
+- Checkpoint resume: passed without regeneration.
+- Automatic cleanup: 476 frames removed, 458.06 MB recovered.
+- Rhubarb version: 1.14.0.
+
+Validation reused existing Python environments, Piper voice models and Rhubarb through local asset junctions.
+
+Fresh dependency installation and isolated Hindi production remain unverified.

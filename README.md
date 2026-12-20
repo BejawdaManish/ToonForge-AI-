@@ -1,10 +1,10 @@
-﻿# ToonForge-AI
+# ToonForge-AI
 
 A local AI-powered 2.5D cartoon animation and automated video production engine designed for short-form content creation without paid video generation APIs.
 
 ## Version
 
-V1.0 Release Candidate
+V1.0
 
 ## Features
 
@@ -160,7 +160,8 @@ Run only one production process per episode.
 - Character visuals and emotional expression can be improved.
 - Voice naturalness requires further perceptual evaluation.
 - Local AI models and external tools require separate setup.
-- Clean-clone installation validation is pending.
+- Clean-clone English production validated using existing dependencies.
+- Fresh dependency installation and isolated Hindi production remain unverified.
 - A graphical user interface is not included.
 
 ## Project Status
