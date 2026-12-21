@@ -6,6 +6,7 @@ from production_config import ProductionConfig, ROOT
 from production_story_engine import validate_story
 from character_selection_engine import select_characters
 from character_library_engine import load_library
+from manual_cast_engine import resolve_manual_cast
 from character_cache_engine import check_cache
 from character_cache_recovery_engine import ensure_character_ready
 
@@ -45,17 +46,27 @@ def generate_production_cast(config, prompt):
     print("TITLE:", story["title"])
     print("PROMPT:", prompt)
 
-    selected = select_characters(
-        prompt,
-        limit=len(speakers)
-    )
+    library = load_library()
+
+    selected = resolve_manual_cast(story, library)
+
+    if selected is None:
+
+        selected = select_characters(
+            prompt,
+            limit=len(speakers)
+        )
+
+        print("CAST MODE: AUTOMATIC")
+
+    else:
+
+        print("CAST MODE: MANUAL")
 
     if len(selected) != len(speakers):
         raise RuntimeError(
             "Unable to identify exactly two characters"
         )
-
-    library = load_library()
 
     audio_manifest_path = config.audio / "audio_manifest.json"
 
@@ -87,8 +98,9 @@ def generate_production_cast(config, prompt):
     if set(selected_voices) != {"A", "B"}:
         raise RuntimeError("Invalid audio voice mapping")
 
-    if "voices" in story:
-        if backend != "indic-parler":
+    if story.get("voices") is not None:
+
+        if backend != config.voice_backend:
             raise RuntimeError("Custom voice backend mismatch")
 
         if selected_voices != story["voices"]:

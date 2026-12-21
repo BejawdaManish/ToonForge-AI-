@@ -8,6 +8,7 @@ import audio_engine as engine
 
 from production_config import ProductionConfig
 from production_story_engine import validate_story
+from manual_voice_engine import resolve_manual_voices
 
 
 def generate_production_audio(config):
@@ -24,33 +25,11 @@ def generate_production_audio(config):
 
     validate_story(story, config.language)
 
-    custom_voices = story.get("voices")
-
-    if custom_voices is not None:
-
-        if config.language != "hi":
-            raise ValueError("Custom Hindi voices require Hindi language")
-
-        if config.voice_backend != "indic-parler":
-            raise ValueError("Custom voices require Indic Parler")
-
-        if not isinstance(custom_voices, dict):
-            raise ValueError("Invalid voice configuration")
-
-        if set(custom_voices) != {"A", "B"}:
-            raise ValueError("Both speaker voices are required")
-
-        allowed = {"Aman", "Rohit", "Rani", "Divya"}
-
-        if any(
-            not isinstance(v, str) or v not in allowed
-            for v in custom_voices.values()
-        ):
-            raise ValueError("Unsupported Hindi voice")
-
-        if custom_voices["A"] == custom_voices["B"]:
-            raise ValueError("Speaker voices must be distinct")
-
+    custom_voices = resolve_manual_voices(
+        story,
+        config.language,
+        config.voice_backend
+    )
 
     config.prepare()
 
@@ -61,6 +40,18 @@ def generate_production_audio(config):
         "A": "en_US-ryan-medium",
         "B": "en_US-lessac-medium"
     }
+
+    engine.HINDI_MODELS = {
+        "A": "hi_IN-pratham-medium",
+        "B": "hi_IN-priyamvada-medium"
+    }
+
+    if config.voice_backend == "piper" and custom_voices:
+
+        if config.language == "hi":
+            engine.HINDI_MODELS = dict(custom_voices)
+        else:
+            engine.MODELS = dict(custom_voices)
 
     engine.FPS = config.fps
     engine.SAMPLE_RATE = config.sample_rate

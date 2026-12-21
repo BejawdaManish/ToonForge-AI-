@@ -1,0 +1,267 @@
+from pathlib import Path
+import streamlit as st
+from components.dialogue_editor import render_story_editor
+from components.casting_editor import render_casting_editor
+from components.production_panel import render_production_panel
+
+ROOT = Path(__file__).resolve().parent.parent
+
+st.set_page_config(
+    page_title="ToonForge AI Studio",
+    page_icon="🎬",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+st.markdown("""
+<style>
+.stApp {
+    background-color: #0e1117;
+    color: #ffffff;
+}
+[data-testid="stSidebar"] {
+    background-color: #161b22;
+}
+.stButton > button {
+    width: 100%;
+    border-radius: 8px;
+    font-weight: 600;
+}
+</style>
+""", unsafe_allow_html=True)
+
+with st.sidebar:
+    st.title("🎬 ToonForge AI")
+    st.caption("STUDIO V2.0")
+    st.divider()
+
+    page = st.radio(
+        "Navigation",
+        [
+            "Dashboard",
+            "Create Video",
+            "My Projects",
+            "Characters",
+            "Settings"
+        ]
+    )
+
+    st.divider()
+    st.success("Local Studio Online")
+    st.caption("Free • Local • AI Powered")
+
+if page == "Dashboard":
+
+    st.title("ToonForge AI Studio")
+    st.caption("Your local AI animation production workspace")
+
+    episodes_dir = ROOT / "outputs" / "episodes"
+
+    episodes = (
+        [p for p in episodes_dir.iterdir() if p.is_dir()]
+        if episodes_dir.exists()
+        else []
+    )
+
+    completed = [
+        p for p in episodes
+        if (p / "final.mp4").exists()
+    ]
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    c1.metric("Studio Version", "2.0")
+    c2.metric("Projects", len(episodes))
+    c3.metric("Completed Videos", len(completed))
+    c4.metric("Production Mode", "Local")
+
+    st.divider()
+
+    st.subheader("Production Workflow")
+
+    cols = st.columns(5)
+
+    for col, label in zip(
+        cols,
+        ["Story", "Audio", "Animation", "Rendering", "Video"]
+    ):
+        with col:
+            st.info(label)
+
+    st.subheader("Getting Started")
+
+    st.write(
+        "Open Create Video from the sidebar "
+        "to configure your next animated episode."
+    )
+
+elif page == "Create Video":
+
+    st.title("🎬 Create New Video")
+
+    mode = st.radio(
+        "Story Mode",
+        ["Manual Story", "AI Generated Story"],
+        horizontal=True
+    )
+
+    c1, c2 = st.columns(2)
+
+    with c1:
+        episode = st.text_input("Episode ID", "005")
+        title = st.text_input("Episode Title")
+
+    with c2:
+        language = st.selectbox(
+            "Language",
+            ["English", "Hindi"]
+        )
+
+        voice = st.selectbox(
+            "Voice Backend",
+            ["Piper", "Indic Parler"]
+        )
+
+    st.divider()
+
+    if mode == "Manual Story":
+        story = st.text_area(
+            "Write your story and dialogues",
+            height=300,
+            placeholder=(
+                "Teacher: Why are you late?\n"
+                "Student: Sir, I missed the bus!"
+            )
+        )
+    else:
+        story = st.text_area(
+            "Enter your story prompt",
+            height=200,
+            placeholder="Create a funny classroom story..."
+        )
+
+    st.session_state.pop("studio_story", None)
+    st.session_state.pop("studio_speakers", None)
+    st.session_state.pop("studio_casting", None)
+
+    if mode == "Manual Story":
+
+        structured_story = render_story_editor(title, story)
+
+        speakers = st.session_state.get("studio_speakers")
+
+        if structured_story and speakers:
+
+            st.divider()
+
+            language_code = {
+                "English": "en",
+                "Hindi": "hi"
+            }[language]
+
+            backend_code = {
+                "Piper": "piper",
+                "Indic Parler": "indic-parler"
+            }[voice]
+
+            casting = render_casting_editor(
+                speakers,
+                language_code,
+                backend_code
+            )
+
+            if casting:
+                st.session_state["studio_casting"] = casting
+
+    st.divider()
+    st.subheader("Video Settings")
+
+    c1, c2, c3 = st.columns(3)
+
+    with c1:
+        orientation = st.selectbox(
+            "Orientation",
+            ["Vertical (9:16)"]
+        )
+
+    with c2:
+        threads = st.slider("CPU Threads", 1, 12, 8)
+
+    with c3:
+        model = st.text_input("AI Model", "qwen2.5:7b")
+
+    if mode == "Manual Story":
+
+        render_production_panel(
+            episode=episode,
+            language={
+                "English": "en",
+                "Hindi": "hi"
+            }[language],
+            backend={
+                "Piper": "piper",
+                "Indic Parler": "indic-parler"
+            }[voice],
+            threads=threads,
+            model=model
+        )
+
+    else:
+
+        st.info(
+            "AI-generated story production "
+            "will be connected next."
+        )
+
+
+elif page == "My Projects":
+
+    st.title("📁 My Projects")
+
+    episodes_dir = ROOT / "outputs" / "episodes"
+
+    if episodes_dir.exists():
+
+        for folder in sorted(episodes_dir.iterdir()):
+
+            if not folder.is_dir():
+                continue
+
+            with st.expander(f"Episode {folder.name}"):
+
+                video = folder / "final.mp4"
+
+                if video.exists():
+                    st.video(str(video), width=360)
+                else:
+                    st.warning("Final video not available.")
+
+    else:
+        st.info("No projects found in this workspace.")
+
+elif page == "Characters":
+
+    st.title("👥 Character Library")
+
+    character_dir = ROOT / "assets" / "characters" / "templates"
+
+    characters = (
+        sorted(character_dir.glob("*.blend"))
+        if character_dir.exists()
+        else []
+    )
+
+    st.metric("Available Character Templates", len(characters))
+
+    for character in characters:
+        st.write("👤", character.stem)
+
+elif page == "Settings":
+
+    st.title("⚙️ Studio Settings")
+
+    st.write("Workspace:", str(ROOT))
+    st.write("Studio Version: 2.0")
+    st.write("Execution Mode: Local")
+
+    st.info("Advanced settings will be added later.")
