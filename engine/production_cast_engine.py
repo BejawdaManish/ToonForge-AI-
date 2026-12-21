@@ -260,11 +260,18 @@ def main():
         default="en"
     )
 
+    parser.add_argument(
+        "--voice-backend",
+        choices=["piper", "indic-parler"],
+        default="piper"
+    )
+
     args = parser.parse_args()
 
     config = ProductionConfig(
         episode_id=args.episode,
-        language=args.language
+        language=args.language,
+        voice_backend=args.voice_backend
     )
 
     generate_production_cast(

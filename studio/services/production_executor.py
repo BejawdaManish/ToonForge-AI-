@@ -1,3 +1,4 @@
+import os
 from services.job_reconciliation import reconcile_interrupted_job
 from services.production_activity import scan_production_activity
 from services.production_lock import ProductionLock
@@ -167,7 +168,12 @@ class ProductionJob:
                     cwd=str(ROOT),
                     stdout=log,
                     stderr=subprocess.STDOUT,
-                    shell=False
+                    shell=False,
+                    env={
+                        **os.environ,
+                        "PYTHONUTF8": "1",
+                        "PYTHONIOENCODING": "utf-8"
+                    }
                 )
 
                 with self.lock:

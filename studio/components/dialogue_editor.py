@@ -1,5 +1,6 @@
 import json
 import streamlit as st
+from components.subtitle_editor import render_subtitle_editor
 from components.environment_selector import render_environment_selector
 
 from services.story_editor import (
@@ -10,7 +11,7 @@ from services.story_editor import (
 )
 
 
-def render_story_editor(title, raw_story):
+def render_story_editor(title, raw_story, language="en"):
 
     st.subheader("Structured Story Editor")
 
@@ -126,6 +127,11 @@ def render_story_editor(title, raw_story):
             st.error(error)
 
         return
+
+    st.divider()
+
+    if not render_subtitle_editor(story, language):
+        return None
 
     st.divider()
 

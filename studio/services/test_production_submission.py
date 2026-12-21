@@ -1,4 +1,4 @@
-﻿import sys
+import sys
 import json
 import tempfile
 from pathlib import Path
@@ -19,7 +19,9 @@ story, speakers = build_story(
     "Gamer: Are you ready?\n"
     "Student: Yes, let us play!\n"
     "Gamer: Can you beat me?\n"
-    "Student: Watch and learn!"
+    "Student: Watch and learn!\n"
+    "Gamer: Are you sure?\n"
+    "Student: Let us find out!"
 )
 
 assert validate_submission("studio_test", story, "en")
@@ -60,8 +62,8 @@ add_case(
 )
 
 add_case(
-    "Dialogue exceeds 14 words",
-    lambda s: s["dialogue"][0].update(text="word " * 15)
+    "Dialogue exceeds 12 words",
+    lambda s: s["dialogue"][0].update(text="word " * 13)
 )
 
 add_case(
@@ -92,8 +94,8 @@ add_case(
 add_case(
     "Total word limit exceeded",
     lambda s: s.update(dialogue=[
-        {**line, "text": "word " * 14}
-        for line in s["dialogue"] * 2
+        {**line, "text": "word " * 11}
+        for line in s["dialogue"]
     ])
 )
 

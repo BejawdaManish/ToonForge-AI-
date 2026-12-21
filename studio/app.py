@@ -146,7 +146,11 @@ elif page == "Create Video":
 
     if mode == "Manual Story":
 
-        structured_story = render_story_editor(title, story)
+        structured_story = render_story_editor(
+            title,
+            story,
+            language={"English": "en", "Hindi": "hi"}[language]
+        )
 
         speakers = st.session_state.get("studio_speakers")
 

@@ -73,7 +73,10 @@ def stage_commands(config, prompt):
 
         "cast": python_command(
             "production_cast_engine.py",
-            ["--prompt", prompt or ""]
+            [
+                "--prompt", prompt or "",
+                "--voice-backend", config.voice_backend
+            ]
         ),
 
         "animation": blender_command(
