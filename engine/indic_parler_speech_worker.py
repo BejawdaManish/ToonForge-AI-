@@ -29,10 +29,33 @@ EMOTIONS = {
 }
 
 
-def generate(story_path, output):
+def generate(
+    story_path,
+    output,
+    line_index=None,
+    seed_offset=0
+):
 
     story = json.loads(
         story_path.read_text(encoding="utf-8-sig")
+    )
+
+    dialogue = story["dialogue"]
+
+    if not dialogue:
+        raise ValueError("Empty dialogue")
+
+    if line_index is not None:
+        if not 0 <= line_index < len(dialogue):
+            raise ValueError("Invalid dialogue index")
+
+    if not 0 <= seed_offset <= 1000000:
+        raise ValueError("Invalid seed offset")
+
+    selected = (
+        list(enumerate(dialogue))
+        if line_index is None
+        else [(line_index, dialogue[line_index])]
     )
 
     voices = story.get("voices", VOICES)
@@ -96,7 +119,7 @@ def generate(story_path, output):
 
     report = []
 
-    for index, line in enumerate(story["dialogue"]):
+    for index, line in selected:
 
         speaker = line["speaker"]
         text = line["text"]
@@ -159,7 +182,7 @@ def generate(story_path, output):
         for attempt in range(1, 5):
 
             torch.manual_seed(
-                1000 + index * 100 + attempt
+                1000 + index * 100 + attempt + seed_offset
             )
 
             with torch.inference_mode():
@@ -258,6 +281,8 @@ def generate(story_path, output):
             "peak": peak,
             "rms_dbfs": rms,
             "attempts": attempt,
+            "seed": 1000 + index * 100 + attempt + seed_offset,
+            "seed_offset": seed_offset,
             "generation_time": elapsed
         })
 
@@ -274,6 +299,11 @@ def generate(story_path, output):
         "voice_backend": "indic-parler-tts",
         "sample_rate": rate,
         "total_lines": len(report),
+        "generation_mode": (
+            "FULL" if line_index is None else "SINGLE"
+        ),
+        "selected_line_index": line_index,
+        "seed_offset": seed_offset,
         "total_duration": sum(
             item["duration"] for item in report
         ),
@@ -318,9 +348,23 @@ if __name__ == "__main__":
     parser.add_argument("--story", required=True)
     parser.add_argument("--output", required=True)
 
+    parser.add_argument(
+        "--line-index",
+        type=int,
+        default=None
+    )
+
+    parser.add_argument(
+        "--seed-offset",
+        type=int,
+        default=0
+    )
+
     args = parser.parse_args()
 
     generate(
         Path(args.story),
-        Path(args.output)
+        Path(args.output),
+        line_index=args.line_index,
+        seed_offset=args.seed_offset
     )

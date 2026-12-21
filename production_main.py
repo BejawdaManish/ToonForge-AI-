@@ -99,10 +99,6 @@ def produce_video(
         config.reports / "production_report.json"
     )
 
-    if not dry_run:
-
-        report_path.unlink(missing_ok=True)
-
     checkpoint = run_pipeline(
         config,
         prompt=prompt,

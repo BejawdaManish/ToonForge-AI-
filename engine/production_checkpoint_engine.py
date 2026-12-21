@@ -20,6 +20,12 @@ from production_recovery_engine import (
 )
 
 
+from speech_repair_execution_guard import (
+    validate_repair_guard,
+    validate_repair_plan
+)
+
+
 def stage_commands(config, prompt):
 
     python = sys.executable
@@ -351,6 +357,18 @@ def run_pipeline(
 
     checkpoint = load_checkpoint(config)
 
+    repair_protected = validate_repair_guard(
+        config,
+        checkpoint,
+        prompt=prompt,
+        from_stage=from_stage,
+        story_file=story_file,
+        adopt_existing=adopt_existing
+    )
+
+    if repair_protected:
+        print("REPAIR GUARD: ENABLED")
+
     resolved_prompt = resolve_prompt(
         config,
         checkpoint,
@@ -463,6 +481,10 @@ def run_pipeline(
 
     execution_plan = STAGES[recovery_index:]
 
+    validate_repair_plan(
+        repair_protected, execution_plan
+    )
+
     print("RESUME FROM:", recovery_stage)
 
     print("EXECUTION PLAN:")
@@ -525,6 +547,14 @@ def run_pipeline(
 
         try:
 
+            if repair_protected:
+
+                validate_repair_guard(config, checkpoint)
+
+                validate_repair_plan(
+                    repair_protected, [stage]
+                )
+
             if stage == "story" and story_mode == "MANUAL":
 
                 import_manual_story(
@@ -539,6 +569,9 @@ def run_pipeline(
                     cwd=str(ROOT),
                     check=True
                 )
+
+            if repair_protected:
+                validate_repair_guard(config, checkpoint)
 
             verify_stage(config, stage)
 
