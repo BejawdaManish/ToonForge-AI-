@@ -39,6 +39,60 @@ COMMON_PRONUNCIATIONS = {
 }
 
 
+
+# Natural Hinglish vocabulary extensions.
+
+LOANWORDS.update({
+    "नंबर": "number",
+    "नम्बर": "number",
+    "रिजल्ट": "result",
+    "रिज़ल्ट": "result",
+    "रिसल्ट": "result",
+    "एग्जाम": "exam",
+    "टेस्ट": "test",
+    "मार्क्स": "marks",
+    "क्लास": "class",
+    "होमवर्क": "homework",
+    "मीटिंग": "meeting",
+    "मैनेजर": "manager",
+    "इंटरव्यू": "interview",
+    "पासवर्ड": "password",
+    "मैसेज": "message",
+    "चैट": "chat",
+    "सेकंड": "second",
+    "मिनट": "minute",
+    "टाइम": "time",
+    "पार्टी": "party",
+})
+
+COMMON_PRONUNCIATIONS.update({
+    "बताओ": "batao",
+    "दुनिया": "duniya",
+    "सबसे": "sabse",
+    "तेज": "tez",
+    "तेज़": "tez",
+    "पापा": "papa",
+    "मम्मी": "mummy",
+    "ऐसा": "aisa",
+    "क्यों": "kyun",
+    "पहले": "pehle",
+    "डांटते": "daantte",
+    "डाँटते": "daantte",
+    "लेकिन": "lekin",
+    "तुम्हारे": "tumhare",
+    "कितने": "kitne",
+    "आए": "aaye",
+    "आये": "aaye",
+    "इसलिए": "isliye",
+    "इसीलिए": "isiliye",
+    "तो": "toh",
+    "डर": "darr",
+    "हूं": "hoon",
+    "हूँ": "hoon",
+    "गुस्सा": "gussa",
+})
+
+
 DEVANAGARI_WORD = re.compile(
     r"[\u0900-\u0963\u0971-\u097F]+"
 )
