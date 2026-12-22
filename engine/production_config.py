@@ -34,8 +34,12 @@ class ProductionConfig:
     preview: bool = False
     model: str = "qwen2.5:7b"
     voice_backend: str = "piper"
+    subtitle_style: str = "viral"
 
     def __post_init__(self):
+
+        if self.subtitle_style not in ("classic", "karaoke", "speaker", "viral", "cinematic"):
+            raise ValueError("Invalid subtitle style")
 
         if not re.fullmatch(
             r"[A-Za-z0-9_-]{1,64}", self.episode_id

@@ -1,4 +1,4 @@
-﻿from services.checkpoint_reader import read_checkpoint
+from services.checkpoint_reader import read_checkpoint
 
 from services.production_recovery import (
     build_resume_request,
@@ -22,7 +22,12 @@ def get_original_settings(command):
         "language": read_argument("--language"),
         "voice_backend": read_argument("--voice-backend"),
         "threads": int(read_argument("--threads")),
-        "model": read_argument("--model")
+        "model": read_argument("--model"),
+        "subtitle_style": (
+            read_argument("--subtitle-style")
+            if "--subtitle-style" in command
+            else "viral"
+        )
     }
 
 

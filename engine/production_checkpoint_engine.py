@@ -104,7 +104,8 @@ def stage_commands(config, prompt):
         ),
 
         "subtitle": python_command(
-            "production_subtitle_engine.py"
+            "production_subtitle_engine.py",
+            ["--subtitle-style", config.subtitle_style]
         ),
 
         "quality": python_command(
@@ -236,10 +237,20 @@ def load_checkpoint(config):
         if checkpoint["episode"] != config.episode_id:
             raise RuntimeError("Checkpoint episode mismatch")
 
+        saved_style = checkpoint.get("subtitle_style", "viral")
+
+        if saved_style != config.subtitle_style:
+            raise RuntimeError(
+                "Checkpoint subtitle style mismatch: "
+                f"saved={saved_style}, "
+                f"requested={config.subtitle_style}"
+            )
+
         return checkpoint
 
     return {
         "episode": config.episode_id,
+        "subtitle_style": config.subtitle_style,
         "status": "NEW",
         "current_stage": None,
         "prompt": None,
@@ -694,6 +705,12 @@ def main():
         default="piper"
     )
 
+    parser.add_argument(
+        "--subtitle-style",
+        choices=("classic", "karaoke", "speaker", "viral", "cinematic"),
+        default="viral"
+    )
+
     args = parser.parse_args()
 
     config = ProductionConfig(
@@ -701,7 +718,8 @@ def main():
         voice_backend=args.voice_backend,
         language=args.language,
         threads=args.threads,
-        model=args.model
+        model=args.model,
+        subtitle_style=args.subtitle_style
     )
 
     run_pipeline(

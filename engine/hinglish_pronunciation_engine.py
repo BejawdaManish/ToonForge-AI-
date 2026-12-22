@@ -1,4 +1,4 @@
-﻿import re
+import re
 
 from deterministic_hinglish_engine import (
     deterministic_hinglish,
@@ -90,6 +90,43 @@ COMMON_PRONUNCIATIONS.update({
     "हूं": "hoon",
     "हूँ": "hoon",
     "गुस्सा": "gussa",
+})
+
+
+
+# Additional natural Hinglish vocabulary.
+
+LOANWORDS.update({
+    "लेट": "late",
+    "ट्रैफिक": "traffic",
+    "ट्रैफ़िक": "traffic",
+    "सर": "sir",
+    "बस": "bus",
+    "टिकट": "ticket",
+    "ब्रेक": "break",
+    "लंच": "lunch",
+    "बॉस": "boss",
+    "फाइल": "file",
+    "कैमरा": "camera",
+    "चार्जर": "charger",
+    "बैटरी": "battery",
+    "प्लान": "plan"
+})
+
+COMMON_PRONUNCIATIONS.update({
+    "सपने": "sapne",
+    "सपना": "sapna",
+    "असली": "asli",
+    "नकली": "nakli",
+    "तुम्हारा": "tumhara",
+    "तुम्हारी": "tumhari",
+    "हमारा": "hamara",
+    "हमारी": "hamari",
+    "वो": "woh",
+    "वह": "woh",
+    "अपना": "apna",
+    "अपने": "apne",
+    "अपनी": "apni"
 })
 
 

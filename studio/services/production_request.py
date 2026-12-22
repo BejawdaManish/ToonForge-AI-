@@ -1,4 +1,4 @@
-﻿import sys
+import sys
 from copy import deepcopy
 from pathlib import Path
 
@@ -27,7 +27,8 @@ def build_production_request(
     language="en",
     voice_backend="piper",
     threads=8,
-    model="qwen2.5:7b"
+    model="qwen2.5:7b",
+    subtitle_style="viral"
 ):
 
     story = deepcopy(story)
@@ -38,7 +39,8 @@ def build_production_request(
         voice_backend=voice_backend,
         threads=threads,
         model=model,
-        vertical=True
+        vertical=True,
+        subtitle_style=subtitle_style
     )
 
     validate_submission(
@@ -89,6 +91,7 @@ def build_production_request(
         "voice_backend": voice_backend,
         "threads": threads,
         "model": model,
+        "subtitle_style": config.subtitle_style,
         "vertical": True,
         "fps": config.fps,
         "resolution": list(config.resolution),
@@ -121,5 +124,6 @@ def build_production_command(
         "--voice-backend", request["voice_backend"],
         "--threads", str(request["threads"]),
         "--model", request["model"],
-        "--vertical"
+        "--vertical",
+        "--subtitle-style", request.get("subtitle_style", "viral")
     ]

@@ -194,6 +194,52 @@ elif page == "Create Video":
     with c3:
         model = st.text_input("AI Model", "qwen2.5:7b")
 
+    st.divider()
+    st.subheader("Subtitle Style")
+
+    subtitle_story = st.session_state.get("studio_story")
+
+    ass_supported = (
+        language == "Hindi"
+        and subtitle_story is not None
+        and bool(subtitle_story.get("dialogue"))
+        and all(
+            line.get("subtitle_text")
+            for line in subtitle_story["dialogue"]
+        )
+    )
+
+    subtitle_styles = {
+        "Classic": "Simple and readable subtitles",
+        "Karaoke": "Verified word-by-word highlighting",
+        "Speaker": "Character-specific subtitle colors",
+        "Viral": "Bold social media subtitles",
+        "Cinematic": "Cinematic subtitle presentation"
+    }
+
+    selected_style = st.selectbox(
+        "Choose Subtitle Style",
+        list(subtitle_styles),
+        index=3,
+        disabled=not ass_supported,
+        key="studio_render_subtitle_style"
+    )
+
+    if ass_supported:
+        st.caption(subtitle_styles[selected_style])
+    else:
+        st.info(
+            "Advanced styles require a completed Hindi "
+            "story with verified Hinglish subtitle text. "
+            "Other stories use standard SRT rendering."
+        )
+
+    subtitle_style = (
+        selected_style.lower()
+        if ass_supported
+        else "viral"
+    )
+
     if mode == "Manual Story":
 
         render_production_panel(
@@ -207,7 +253,8 @@ elif page == "Create Video":
                 "Indic Parler": "indic-parler"
             }[voice],
             threads=threads,
-            model=model
+            model=model,
+            subtitle_style=subtitle_style
         )
 
     else:

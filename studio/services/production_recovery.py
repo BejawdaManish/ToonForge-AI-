@@ -1,4 +1,4 @@
-﻿from copy import deepcopy
+from copy import deepcopy
 
 from services.checkpoint_reader import (
     read_checkpoint,
@@ -19,7 +19,8 @@ def build_resume_request(
     voice_backend,
     threads=8,
     model="qwen2.5:7b",
-    episodes_root=None
+    episodes_root=None,
+    subtitle_style="viral"
 ):
 
     checkpoint = read_checkpoint(
@@ -72,7 +73,8 @@ def build_resume_request(
         language=language,
         voice_backend=voice_backend,
         threads=threads,
-        model=model
+        model=model,
+        subtitle_style=subtitle_style
     )
 
     request["recovery_stage"] = (

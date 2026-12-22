@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from unified_subtitle_synchronization_engine import (
@@ -54,7 +54,7 @@ def prepare_production_ass(config, story, workspace):
         config.root,
         sync,
         language=config.language,
-        style="viral",
+        style=config.subtitle_style,
         width=width,
         height=height
     )
@@ -70,7 +70,7 @@ def prepare_production_ass(config, story, workspace):
         sync,
         report,
         language=config.language,
-        style="viral",
+        style=config.subtitle_style,
         width=width,
         height=height
     )
@@ -82,7 +82,7 @@ def prepare_production_ass(config, story, workspace):
         binding,
         workspace,
         language=config.language,
-        style="viral",
+        style=config.subtitle_style,
         width=width,
         height=height
     )

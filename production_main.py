@@ -317,6 +317,12 @@ def main():
         help="Preserve temporary rendering frames"
     )
 
+    parser.add_argument(
+        "--subtitle-style",
+        choices=("classic", "karaoke", "speaker", "viral", "cinematic"),
+        default="viral"
+    )
+
     args = parser.parse_args()
 
     config = ProductionConfig(
@@ -325,7 +331,8 @@ def main():
         vertical=args.vertical,
         threads=args.threads,
         model=args.model,
-        voice_backend=args.voice_backend
+        voice_backend=args.voice_backend,
+        subtitle_style=args.subtitle_style
     )
 
     produce_video(

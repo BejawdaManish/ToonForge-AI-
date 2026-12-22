@@ -1,4 +1,4 @@
-﻿import sys
+import sys
 import hashlib
 from pathlib import Path
 
@@ -10,7 +10,7 @@ ENGINE = str(ROOT / "engine")
 if ENGINE not in sys.path:
     sys.path.insert(0, ENGINE)
 
-from hinglish_subtitle_engine import convert_to_hinglish
+from protected_hinglish_engine import generate_protected_hinglish
 from subtitle_text_engine import (
     resolve_subtitle_text,
     format_subtitle
@@ -49,10 +49,24 @@ def render_subtitle_editor(story, language):
         "Hindi voiceover with English-letter subtitles."
     )
 
-    model = st.text_input(
-        "Subtitle AI Model",
-        value="qwen2.5:7b",
-        key="subtitle_ai_model"
+    use_ai = st.checkbox(
+        "Enable validated AI refinement",
+        value=False,
+        key="subtitle_use_ai"
+    )
+
+    model = "qwen2.5:7b"
+
+    if use_ai:
+        model = st.text_input(
+            "Subtitle AI Model",
+            value=model,
+            key="subtitle_ai_model"
+        )
+
+    st.caption(
+        "Protected Hinglish transliteration with "
+        "word validation and deterministic fallback."
     )
 
     keys = []
@@ -83,12 +97,33 @@ def render_subtitle_editor(story, language):
                     f"Converting dialogue {index + 1}/{total}"
                 ):
 
-                    converted = convert_to_hinglish(
+                    result = generate_protected_hinglish(
                         line["text"],
-                        model=model
+                        model=model,
+                        use_ai=use_ai
                     )
 
+                    converted = resolve_subtitle_text(
+                        {
+                            **line,
+                            "subtitle_text": result["text"]
+                        },
+                        "hi"
+                    )
+
+                    format_subtitle(converted)
+
                 st.session_state[keys[index]] = converted
+
+                if result["review_required"]:
+                    st.warning(
+                        f"Line {index + 1}: Manual review recommended."
+                    )
+
+                if result["backend"] == "deterministic_fallback":
+                    st.info(
+                        f"Line {index + 1}: Offline fallback used."
+                    )
 
             except Exception as error:
 

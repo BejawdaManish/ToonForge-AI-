@@ -572,11 +572,18 @@ def main():
         default="en"
     )
 
+    parser.add_argument(
+        "--subtitle-style",
+        choices=("classic", "karaoke", "speaker", "viral", "cinematic"),
+        default="viral"
+    )
+
     args = parser.parse_args()
 
     config = ProductionConfig(
         episode_id=args.episode,
-        language=args.language
+        language=args.language,
+        subtitle_style=args.subtitle_style
     )
 
     generate_subtitles(config)
