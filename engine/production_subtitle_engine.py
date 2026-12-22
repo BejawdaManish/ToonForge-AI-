@@ -3,6 +3,8 @@ import math
 import time
 import shutil
 import argparse
+from pathlib import Path
+from subtitle_report_validator import validate_subtitle_report
 from subtitle_text_engine import resolve_subtitle_text, format_subtitle
 import subprocess
 
@@ -247,28 +249,119 @@ def generate_subtitles(config):
         f"force_style='{style}'"
     )
 
-    print("\nSTAGE 2: BURNING SUBTITLES")
 
-    subprocess.run(
-        [
-            ffmpeg,
-            "-nostdin",
-            "-y",
-            "-i", str(source.resolve()),
-            "-map", "0:v:0",
-            "-map", "0:a:0",
-            "-vf", subtitle_filter,
-            "-c:v", "libx264",
-            "-preset", "fast",
-            "-crf", "18",
-            "-pix_fmt", "yuv420p",
-            "-c:a", "copy",
-            "-movflags", "+faststart",
-            str(temporary_video.resolve())
-        ],
-        cwd=str(config.subtitles),
-        check=True
+    from production_ass_integration import (
+        supports_production_ass,
+        prepare_production_ass
     )
+
+    from tempfile import TemporaryDirectory
+
+    ass_used = False
+
+    if supports_production_ass(config, story):
+
+        print("SUBTITLE BACKEND: UNIFIED ASS")
+
+        workspace_root = (
+            config.root.parent.parent
+            / "subtitle_workspaces"
+        )
+
+        workspace_root.mkdir(
+            parents=True,
+            exist_ok=True
+        )
+
+        with TemporaryDirectory(
+            prefix="production_ass_",
+            dir=workspace_root
+        ) as workspace:
+
+            result = prepare_production_ass(
+                config,
+                story,
+                workspace
+            )
+
+            if result["validation"]["status"] != "PASSED":
+                raise RuntimeError(
+                    "ASS validation failed"
+                )
+
+            shutil.copy2(
+                result["render"]["preview_video"],
+                temporary_video
+            )
+
+            from subtitle_audio_provenance_engine import (
+                audio_sha256
+            )
+
+            if audio_sha256(temporary_video) != result[
+                "render"
+            ]["preview_video_sha256"]:
+                raise RuntimeError(
+                    "ASS video fingerprint mismatch"
+                )
+
+            unified_report = result["report"]
+
+            entries = [
+                {
+                    "index": entry["index"],
+                    "speaker": entry["speaker"],
+                    "text": entry["text"],
+                    "subtitle_text": entry["subtitle_text"],
+                    "start": entry["start"],
+                    "end": entry["end"],
+                    "duration": round(
+                        entry["end"] - entry["start"], 3
+                    )
+                }
+                for entry in unified_report["entries"]
+            ]
+
+            validate_subtitle_report(
+                story,
+                unified_report,
+                config.language
+            )
+
+            ass_document = Path(
+                result["render"]["ass_file"]
+            ).read_bytes()
+
+            style = unified_report["style_name"]
+
+            ass_used = True
+
+    else:
+
+        print("SUBTITLE BACKEND: LEGACY SRT")
+
+        print("\nSTAGE 2: BURNING SUBTITLES")
+
+        subprocess.run(
+            [
+                ffmpeg,
+                "-nostdin",
+                "-y",
+                "-i", str(source.resolve()),
+                "-map", "0:v:0",
+                "-map", "0:a:0",
+                "-vf", subtitle_filter,
+                "-c:v", "libx264",
+                "-preset", "fast",
+                "-crf", "18",
+                "-pix_fmt", "yuv420p",
+                "-c:a", "copy",
+                "-movflags", "+faststart",
+                str(temporary_video.resolve())
+            ],
+            cwd=str(config.subtitles),
+            check=True
+        )
 
     # Stage 3: Validate final encoded video
 
@@ -359,6 +452,39 @@ def generate_subtitles(config):
         check=True
     )
 
+    if ass_used:
+
+        ass_destination = (
+            config.subtitles / "conversation.ass"
+        )
+
+        ass_temporary = ass_destination.with_suffix(
+            ".ass.tmp"
+        )
+
+        ass_temporary.write_bytes(ass_document)
+        ass_temporary.replace(ass_destination)
+
+        updated_subtitles = []
+
+        for entry in entries:
+
+            updated_subtitles.append(
+                f'{entry["index"]}\n'
+                f'{timestamp(entry["start"])} --> '
+                f'{timestamp(entry["end"])}\n'
+                f'{format_subtitle(entry["subtitle_text"])}\n'
+            )
+
+        srt_temporary = destination.with_suffix(".srt.tmp")
+
+        srt_temporary.write_text(
+            "\n".join(updated_subtitles),
+            encoding="utf-8"
+        )
+
+        srt_temporary.replace(destination)
+
     temporary_video.replace(output_video)
 
     # Stage 4: Generate subtitle report
@@ -391,7 +517,8 @@ def generate_subtitles(config):
         },
         "entries": entries,
         "style": style,
-        "style_version": "V3",
+        "style_version": "V4-ASS" if ass_used else "V3",
+        "subtitle_backend": "ass" if ass_used else "srt",
         "subtitle_script": (
             "roman_hindi" if config.language == "hi" and all(
                 entry["subtitle_text"].isascii() for entry in entries
@@ -400,6 +527,7 @@ def generate_subtitles(config):
         "punchline_highlight": True,
         "maximum_subtitle_lines": 2,
         "subtitle_file": str(destination),
+        "ass_file": str(ass_destination) if ass_used else None,
         "video": str(output_video)
     }
 
