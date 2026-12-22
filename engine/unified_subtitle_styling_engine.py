@@ -1,5 +1,9 @@
 ﻿from copy import deepcopy
 
+from subtitle_highlight_contrast_engine import (
+    resolve_highlight_contrast
+)
+
 from subtitle_speaker_color_engine import (
     build_episode_speaker_styles
 )
@@ -128,7 +132,11 @@ def build_episode_subtitle_styling(
         emotion_report["entries"]
     ):
 
-        style = emotion["style"]
+        contrast = resolve_highlight_contrast(
+            emotion["style"]
+        )
+
+        style = contrast["style"]
 
         highlighting = build_active_word_highlighting(
             word,
@@ -177,11 +185,13 @@ def build_episode_subtitle_styling(
                 ],
                 "style": positioning["style"],
                 "highlighting": highlighted,
+                "highlight_contrast": deepcopy(contrast),
                 "positioning": positioning,
                 "animation": animation,
                 "review_required": (
                     animation["review_required"]
                     or positioning["review_required"]
+                    or contrast["fallback_required"]
                 ),
                 "production_ready": False
             })
