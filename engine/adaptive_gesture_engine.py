@@ -1,4 +1,4 @@
-﻿import bpy
+import bpy
 import math
 import sys
 import json
@@ -19,11 +19,11 @@ SIDES = ("Left", "Right")
 # UNIVERSAL CONTROLLER INTEGRATION
 # ===================================
 
-def resolve_controllers(scene):
+def resolve_controllers(scene, prefix=''):
 
     rig = {
-        "root": scene.objects.get("Root_Controller"),
-        "head": scene.objects.get("Head_Motion_Controller"),
+        "root": scene.objects.get(prefix + "Root_Controller"),
+        "head": scene.objects.get(prefix + "Head_Motion_Controller"),
         "arms": {},
         "elbows": {},
         "hands": {}
@@ -31,17 +31,11 @@ def resolve_controllers(scene):
 
     for side in SIDES:
 
-        rig["arms"][side] = scene.objects.get(
-            f"Gesture_{side}_Shoulder"
-        )
+        rig["arms"][side] = scene.objects.get(prefix + f"Gesture_{side}_Shoulder")
 
-        rig["elbows"][side] = scene.objects.get(
-            f"Gesture_{side}_Elbow"
-        )
+        rig["elbows"][side] = scene.objects.get(prefix + f"Gesture_{side}_Elbow")
 
-        rig["hands"][side] = scene.objects.get(
-            f"Gesture_{side}_Wrist"
-        )
+        rig["hands"][side] = scene.objects.get(prefix + f"Gesture_{side}_Wrist")
 
     controls = [
         rig["root"],
@@ -52,6 +46,11 @@ def resolve_controllers(scene):
     ]
 
     if all(obj is None for obj in controls):
+        if prefix:
+            raise RuntimeError(
+                f"Missing prefixed controllers: {prefix}"
+            )
+
         rig = build_controllers(scene)
 
     elif any(obj is None for obj in controls):

@@ -1,4 +1,5 @@
-﻿import bpy
+import bpy
+import os
 import sys
 import math
 import json
@@ -220,8 +221,18 @@ def main():
 
     start_time = time.time()
 
+    advanced = os.getenv("TOONFORGE_ADVANCED_BODY") == "1"
+
+    source = (
+        ROOT / "outputs/full_body/characters"
+        if advanced else
+        ROOT / "assets/characters/templates"
+    )
+
+    print("ADVANCED BODY MODE:", advanced)
+
     templates = sorted(
-        (ROOT / "assets/characters/templates")
+        source
         .glob("*.blend")
     )
 
@@ -244,7 +255,10 @@ def main():
 
         scene.frame_set(scene.frame_start)
 
-        rig = resolve_controllers(scene)
+        rig = resolve_controllers(
+            scene,
+            prefix="A__" if advanced else ""
+        )
 
         proportions = measure_proportions(rig)
 
@@ -309,7 +323,11 @@ def main():
         exist_ok=True
     )
 
-    report = output / "gesture_compatibility_report.json"
+    report = output / (
+        "advanced_gesture_compatibility_report.json"
+        if advanced else
+        "gesture_compatibility_report.json"
+    )
 
     report.write_text(
         json.dumps(results, indent=4),

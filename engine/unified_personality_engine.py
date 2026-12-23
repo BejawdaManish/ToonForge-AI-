@@ -377,11 +377,43 @@ def animate_personality(
                     / body_state["duration"]
                 )
 
-                body_engine.apply(
+                body_result = body_engine.apply(
                     body_state["dialogue"],
                     progress * effective_duration,
                     **settings
                 )
+
+            if actor is not None:
+
+                for side, finger_rig in actor.get(
+                    "finger_rigs", {}
+                ).items():
+
+                    if body_state["role"] == "idle":
+
+                        gesture_name = "idle"
+                        finger_strength = 0.0
+
+                    else:
+
+                        gesture_name = body_result["gesture"]
+
+                        finger_strength = (
+                            body_result["envelope"]
+                            * body_result["arm_weights"][side]
+                            * body_state["strength"]
+                            * profile.gesture_intensity
+                        )
+
+                        if not profile.enabled("gestures"):
+                            finger_strength = 0.0
+
+                    finger_rig.apply_gesture(
+                        gesture_name,
+                        strength=finger_strength,
+                        frame=frame,
+                        fps=fps
+                    )
 
         else:
 

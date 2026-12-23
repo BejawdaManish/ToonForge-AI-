@@ -125,7 +125,37 @@ def build_production_animation(
             character_id
         )
 
-        build_actor_controllers(scene, actor)
+        import os
+
+        if os.getenv("TOONFORGE_ADVANCED_BODY") == "1":
+
+            from full_body_assembly_engine import (
+                assemble_full_body
+            )
+
+            assemble_full_body(scene, actor)
+
+        else:
+
+            build_actor_controllers(scene, actor)
+
+            import os
+
+            if os.getenv("TOONFORGE_ADVANCED_HANDS") == "1":
+
+                from adaptive_hand_fitting_engine import (
+                    initialize_actor_hands
+                )
+
+                initialize_actor_hands(scene, actor)
+
+            if os.getenv("TOONFORGE_ADVANCED_LEGS") == "1":
+
+                from leg_controller_engine import (
+                    initialize_actor_legs
+                )
+
+                initialize_actor_legs(scene, actor)
 
         actors.append(actor)
 
