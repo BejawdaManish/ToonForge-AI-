@@ -1,5 +1,22 @@
+from story_quality_scoring_engine import (
+    QUALITY_WEIGHTS,
+    evaluate_quality
+)
+
 from comedy_planning_engine import generate_comedy_plan
 from copy import deepcopy
+from story_dialogue_repair_engine import repair_story_dialogue
+from story_performance_engine import build_performance_guidance
+from comedy_timing_engine import (
+    build_comedy_guidance,
+    detect_premature_punchline
+)
+from natural_dialogue_engine import build_dialogue_guidance
+from story_role_context_engine import build_role_context
+from story_structure_engine import (
+    build_story_structure,
+    validate_story_structure
+)
 from spoken_dialogue_validator import validate_spoken_dialogue
 import re
 import json
@@ -8,15 +25,7 @@ from difflib import SequenceMatcher
 from urllib.request import Request, urlopen
 
 
-CRITERIA = [
-    "natural_english",
-    "opening_hook",
-    "comedy",
-    "originality",
-    "dialogue_progression",
-    "punchline",
-    "character_consistency"
-]
+CRITERIA = list(QUALITY_WEIGHTS)
 
 
 REVIEW_SCHEMA = {
@@ -142,17 +151,43 @@ Evaluate the supplied story honestly.
 
 Score each criterion from 0 to 10.
 
+Evaluate all nine criteria independently:
+
+- natural_english: believable spoken conversation.
+- opening_hook: immediate curiosity and engagement.
+- comedy: entertainment and comic tension.
+- originality: freshness of the premise and joke.
+- dialogue_progression: logical conversational development.
+- punchline: unexpected and coherent comic payoff.
+- character_consistency: stable roles and personalities.
+- emotional_suitability: emotions matching spoken meaning.
+- performance_suitability: appropriate actions and camera choices.
+
+Do not inflate scores to approve weak stories.
+
+
 A score of 5 means average.
 A score of 7 means good.
 A score of 9 means exceptional.
 
 Reject:
 - Robotic or unnatural English.
+- Responses that ignore the preceding dialogue.
+- Unnecessarily formal or explanatory speech.
+- Abrupt changes in character personality.
+- Dialogue that sounds unnatural when spoken aloud.
 - Missing articles and broken grammar.
 - Repeated questions or repeated information.
 - Predictable endings.
 - Punchlines that merely restate the premise.
+- Punchlines disconnected from the preceding setup.
+- Comic reversals revealed before the final dialogue.
+- Endings that introduce unrelated information.
+- Jokes that require additional explanation.
 - Characters speaking without distinct personalities.
+- Emotions that contradict the spoken dialogue.
+- Actions that are inappropriate for the conversation.
+- Camera choices that distract from the comic payoff.
 - Jokes requiring lengthy explanations.
 
 The final dialogue must deliver a genuine comic twist.
@@ -173,39 +208,20 @@ Return only JSON matching the review schema.
         temperature=0.2
     )
 
-    scores = review["scores"]
-
-    for criterion in CRITERIA:
-
-        value = scores[criterion]
-
-        if type(value) is not int or not 0 <= value <= 10:
-
-            raise ValueError(
-                f"Invalid review score: {criterion}"
-            )
-
     repetition = detect_repetition(story)
 
+    premature = detect_premature_punchline(story)
+
+    evaluation = evaluate_quality(
+        review["scores"],
+        repetition=repetition,
+        premature=premature
+    )
+
     review["issues"].extend(repetition)
+    review["issues"].extend(premature)
 
-    if repetition:
-
-        scores["dialogue_progression"] = min(
-            scores["dialogue_progression"], 4
-        )
-
-    review["quality_score"] = round(
-        sum(scores[key] for key in CRITERIA)
-        / (len(CRITERIA) * 10) * 100,
-        2
-    )
-
-    review["approved"] = (
-        review["quality_score"] >= 80
-        and min(scores.values()) >= 7
-        and not repetition
-    )
+    review.update(evaluation)
 
     return review
 
@@ -227,14 +243,45 @@ Requirements:
 - Speakers alternate A, B, A, B, A, B.
 - A is the first requested character.
 - B is the second requested character.
+- Follow the supplied speaker role context.
+- Explicit user-requested roles override defaults.
+- Maintain consistent character identities.
+- Give each character a distinct speaking style.
+- Do not switch personalities or relationships.
 - Each dialogue contains 3 to 12 words.
+- Aim for 5 to 9 words per dialogue.
+- Count the words before returning the story.
 - Maximum 60 spoken words.
 - Natural conversational English.
+- Follow the supplied natural dialogue guidance.
+- Write dialogue suitable for spoken performance.
+- Every response must logically follow the previous line.
+- Avoid robotic, overly formal or disconnected dialogue.
+- Preserve the established character personalities.
 - Every line advances the joke.
+- Follow the supplied comedy timing guidance.
+- Build a believable expectation before reversing it.
+- Do not reveal the punchline before the final line.
+- The final joke must connect directly to the setup.
+- Avoid unrelated or predictable endings.
+- Follow the supplied six-beat narrative structure.
+- Start immediately with an engaging conflict.
+- Avoid greetings and unnecessary introductions.
+- Each response must build on the previous dialogue.
+- Escalate the situation naturally.
+- The fifth line must prepare the final reversal.
+- The punchline must resolve the established premise.
+- Do not introduce unrelated information at the end.
 - No repeated questions.
 - No narration or stage directions.
 - Use only the requested environment.
 - Characters remain standing.
+- Follow the supplied performance guidance.
+- Match emotions to the meaning of each dialogue.
+- Select gestures that support spoken delivery.
+- Select camera angles according to narrative importance.
+- Avoid mechanical camera alternation.
+- Use only values supported by the production schema.
 - The sixth dialogue must exactly match
   the supplied punchline.
 - Make the first five lines establish
@@ -296,11 +343,16 @@ Requirements:
                     plan["selected_concept"]
                 )
 
-                feedback = ""
+                # Preserve feedback across replanning.
 
             request_prompt = json.dumps({
                 "original_request": prompt,
                 "concept": plan["selected_concept"],
+                "story_structure": build_story_structure(),
+                "role_context": build_role_context(),
+                "dialogue_guidance": build_dialogue_guidance(),
+                "comedy_guidance": build_comedy_guidance(),
+                "performance_guidance": build_performance_guidance(),
                 "required_punchline":
                     plan["selected_punchline"],
                 "revision_feedback": feedback
@@ -314,16 +366,25 @@ Requirements:
                 temperature=0.7
             )
 
-            # Preserve the selected punchline before validation.
+            story = repair_story_dialogue(
+                story=story,
+                model=config.model,
+                request_model=request_model,
+                required_punchline=plan["selected_punchline"]
+            )
+
             dialogue = story["dialogue"]
 
-            if len(dialogue) == 6:
-                dialogue[-1]["text"] = plan["selected_punchline"]
-
             validator(story, config.language)
+            validate_story_structure(story)
 
-            for line in dialogue:
-                validate_spoken_dialogue(line["text"])
+            for index, line in enumerate(dialogue, start=1):
+                try:
+                    validate_spoken_dialogue(line["text"])
+                except ValueError as error:
+                    raise ValueError(
+                        f"Line {index}: {error}"
+                    ) from error
 
             if len(dialogue) != 6:
                 raise ValueError(
@@ -457,13 +518,16 @@ Requirements:
         feedback = json.dumps({
             "previous_story": story,
             "issues": review["issues"],
+            "rejection_reasons": review.get("rejection_reasons", []),
+            "previous_scores": review["scores"],
+            "previous_quality_score": review["quality_score"],
             "instructions":
                 review["rewrite_instructions"]
         })
 
         print("STORY REQUIRES REWRITE")
 
-        if review["scores"]["punchline"] < 7:
+        if review["scores"]["punchline"] < 8:
 
             print("WEAK PUNCHLINE: REPLANNING")
 

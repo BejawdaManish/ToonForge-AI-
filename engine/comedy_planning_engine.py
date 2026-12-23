@@ -1,3 +1,5 @@
+from comedy_concept_diversity_engine import select_diverse_concept
+
 import json
 from spoken_dialogue_validator import is_valid_spoken_dialogue
 
@@ -61,42 +63,69 @@ def generate_comedy_plan(
 
     print("GENERATING COMEDY CONCEPTS")
 
-    concepts = request_model(
-        model=model,
-        system="""
-You are a professional comedy concept writer.
+    concept_feedback = ""
 
-Generate three substantially different comedy concepts.
+    for concept_attempt in range(1, 4):
 
-Each concept must contain:
-- A relatable setup.
-- A clear conflict.
-- An unexpected comic reversal.
+        print("CONCEPT ATTEMPT:", concept_attempt)
 
-The comedy must work through dialogue alone.
+        concepts = request_model(
+            model=model,
+            system="""
+    You are a professional comedy concept writer.
 
-Do not require phones, moving props, extra characters,
-or physical actions outside the animation system.
+    Generate three substantially different comedy concepts.
 
-Avoid predictable endings.
-Select the funniest concept using selected_index.
-Return JSON only.
-""",
-        prompt=json.dumps({
-            "request": prompt,
-            "avoid_previous_concepts": excluded or []
-        }),
-        schema=PLAN_SCHEMA,
-        temperature=0.85
-    )
+    Each concept must contain:
+    - A relatable setup.
+    - A clear conflict.
+    - An unexpected comic reversal.
 
-    options = concepts["concepts"]
-    index = concepts["selected_index"]
+    The comedy must work through dialogue alone.
 
-    if len(options) != 3 or index not in range(3):
-        raise ValueError("Invalid comedy concepts")
+    Do not require phones, moving props, extra characters,
+    or physical actions outside the animation system.
 
-    selected = options[index]
+    Avoid predictable endings.
+Make every comic reversal concrete and specific.
+Do not repeat rejected conflicts and twists.
+Avoid vague promises of an unexpected ending.
+The twist must explain exactly what makes the joke funny.
+    Select the funniest concept using selected_index.
+    Return JSON only.
+    """,
+            prompt=json.dumps({
+                "request": prompt,
+                "avoid_previous_concepts": excluded or [],
+                "previous_feedback": concept_feedback
+            }),
+            schema=PLAN_SCHEMA,
+            temperature=0.85
+        )
+
+        options = concepts["concepts"]
+        index = concepts["selected_index"]
+
+        if len(options) != 3 or index not in range(3):
+            raise ValueError("Invalid comedy concepts")
+
+        try:
+            selected = select_diverse_concept(
+                options,
+                index,
+                excluded or []
+            )
+        except ValueError as error:
+            concept_feedback = str(error)
+            print("RETRYING COMEDY CONCEPTS:", error)
+            continue
+
+        break
+
+    else:
+        raise ValueError(
+            "No diverse comedy concepts after 3 attempts"
+        )
 
     print("SELECTED CONCEPT:", selected["setup"])
     print("CONFLICT:", selected["conflict"])
@@ -126,6 +155,9 @@ Mandatory requirements:
 - Speaker B delivers the punchline.
 - Use natural conversational English.
 - Deliver an unexpected comic reversal.
+- Directly express the selected concept's twist.
+- Connect the punchline to the setup and conflict.
+- Avoid unrelated wordplay and forced puns.
 - No speaker labels.
 - No narration or stage directions.
 - No explanations.
