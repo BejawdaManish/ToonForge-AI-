@@ -1,4 +1,5 @@
 import json
+from spoken_dialogue_validator import is_valid_spoken_dialogue
 
 
 PLAN_SCHEMA = {
@@ -103,49 +104,72 @@ Return JSON only.
 
     print("GENERATING ALTERNATIVE PUNCHLINES")
 
-    result = request_model(
-        model=model,
-        system="""
-Write three different spoken comedy punchlines.
+    valid = []
+    punchlines = []
+    preferred = 0
+    feedback = ""
 
-Requirements:
-- Each punchline contains 3 to 12 words.
+    for attempt in range(1, 4):
+
+        print("PUNCHLINE ATTEMPT:", attempt)
+
+        result = request_model(
+            model=model,
+            system="""
+You are a professional short-form comedy writer.
+
+Generate exactly three alternative spoken punchlines.
+
+Mandatory requirements:
+- Each punchline must contain 3 to 12 words.
+- Prefer 5 to 9 words.
 - Speaker B delivers the punchline.
 - Use natural conversational English.
-- Deliver a surprising reversal.
-- Do not explain the joke.
-- Do not include stage directions.
-- Avoid merely repeating the setup.
+- Deliver an unexpected comic reversal.
+- No speaker labels.
+- No narration or stage directions.
+- No explanations.
+- Return JSON only.
 
-Select the strongest punchline using selected_index.
-Return JSON only.
+Select the funniest valid punchline.
 """,
-        prompt=json.dumps({
-            "request": prompt,
-            "concept": selected
-        }),
-        schema=PUNCHLINE_SCHEMA,
-        temperature=0.8
-    )
+            prompt=json.dumps({
+                "request": prompt,
+                "concept": selected,
+                "previous_feedback": feedback
+            }),
+            schema=PUNCHLINE_SCHEMA,
+            temperature=0.65
+        )
 
-    punchlines = result["punchlines"]
-    preferred = result["selected_index"]
+        punchlines = result.get("punchlines", [])
+        preferred = result.get("selected_index", 0)
 
-    if len(punchlines) != 3:
-        raise ValueError("Invalid punchline count")
+        if not isinstance(punchlines, list) or len(punchlines) != 3:
+            feedback = "Return exactly three punchlines."
+            continue
 
-    if preferred not in range(3):
-        raise ValueError("Invalid punchline selection")
+        valid = [
+            index
+            for index, text in enumerate(punchlines)
+            if is_valid_spoken_dialogue(text)
+        ]
 
-    valid = [
-        index
-        for index, text in enumerate(punchlines)
-        if isinstance(text, str)
-        and 3 <= len(text.split()) <= 12
-    ]
+        if valid:
+            break
+
+        feedback = (
+            "Previous punchlines contained invalid spoken dialogue. "
+            "Generate three new punchlines of 5 to 9 words. "
+            "No speaker labels or stage directions."
+        )
+
+        print("RETRYING INVALID PUNCHLINES")
 
     if not valid:
-        raise ValueError("No valid punchlines")
+        raise ValueError(
+            "No valid punchlines after 3 attempts"
+        )
 
     if preferred not in valid:
         preferred = valid[0]

@@ -1,4 +1,4 @@
-﻿import json
+import json
 import shutil
 import tempfile
 
@@ -23,7 +23,8 @@ from speech_verification_engine import (
 def reconstruct_approved_dialogue(
     episode,
     workspace,
-    verifier=None
+    verifier=None,
+    approved_processed_sha256=None
 ):
 
     episode = Path(episode).resolve()
@@ -207,10 +208,45 @@ def reconstruct_approved_dialogue(
             verification
         )
 
-        if verification["status"] != "EXACT_MATCH":
-            raise ValueError(
-                "Processed speech requires additional review"
-            )
+        processed_digest = sha256(processed_audio)
+        manually_reviewed = False
+
+        if verification["status"] == "REVIEW_REQUIRED":
+
+            if approved_processed_sha256 != processed_digest:
+
+                if snapshot(episode) != protected_episode:
+                    raise RuntimeError("Original episode changed")
+
+                for filename, digest in protected_workspace.items():
+                    if sha256(workspace / filename) != digest:
+                        raise RuntimeError(
+                            "Protected regeneration file changed"
+                        )
+
+                review_audio = workspace / "processed_review.wav"
+                review_report = workspace / "processed_review.json"
+
+                shutil.copy2(processed_audio, review_audio)
+
+                if sha256(review_audio) != processed_digest:
+                    raise RuntimeError("Review audio integrity mismatch")
+
+                write_json(review_report, {
+                    "status": "AWAITING_PROCESSED_AUDIO_APPROVAL",
+                    "audio_sha256": processed_digest,
+                    "verification": verification
+                })
+
+                return {
+                    "status": "AWAITING_PROCESSED_AUDIO_APPROVAL"
+                }
+
+            manually_reviewed = True
+
+        elif verification["status"] != "EXACT_MATCH":
+
+            raise ValueError("Processed speech is not usable")
 
         reconstructed = temporary / "reconstructed_audio"
 
@@ -241,6 +277,10 @@ def reconstruct_approved_dialogue(
             "dialogue_index": index,
             "manual_approval": True,
             "processed_verification": verification["status"],
+            "processed_manual_approval": manually_reviewed,
+            "processed_approval_sha256": (
+                processed_digest if manually_reviewed else None
+            ),
             "wer_percent": verification["metrics"]["wer_percent"],
             "cer_percent": verification["metrics"]["cer_percent"],
             "processed_audio_sha256": sha256(processed_audio),

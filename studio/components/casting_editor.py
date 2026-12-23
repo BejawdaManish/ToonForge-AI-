@@ -1,6 +1,9 @@
 import json
 import streamlit as st
 
+from services.casting_recommendation import recommend_characters
+from services.voice_recommendation import recommend_voices
+
 from services.character_registry import (
     available_characters,
     suggest_character
@@ -12,7 +15,7 @@ from services.voice_registry import (
 )
 
 
-def render_casting_editor(speakers, language, backend="piper"):
+def render_casting_editor(speakers, language, backend="piper", story=None):
 
     st.subheader("Character and Voice Casting")
 
@@ -52,6 +55,46 @@ def render_casting_editor(speakers, language, backend="piper"):
 
     character_ids = list(character_map)
 
+    try:
+        recommendations = recommend_characters(
+            story or {},
+            speakers,
+            characters
+        )
+
+        voice_recommendations = recommend_voices(
+            speakers,
+            language,
+            backend
+        )
+
+    except ValueError as exc:
+        st.error(str(exc))
+        return None
+
+    st.caption(
+        "Recommended casting is based on speaker roles, "
+        "environment and available assets."
+    )
+
+    if st.button(
+        "Apply Recommended Casting",
+        key="apply_recommended_casting"
+    ):
+
+        for speaker in speakers:
+
+            sid = speaker["id"]
+            name = speaker["name"]
+
+            st.session_state[
+                f"cast_{sid}_{name}"
+            ] = recommendations[sid]["character_id"]
+
+            st.session_state[
+                f"voice_{sid}_{name}_{language}_{backend}"
+            ] = voice_recommendations[sid]["voice_model"]
+
     assignments = []
 
     columns = st.columns(2)
@@ -61,10 +104,9 @@ def render_casting_editor(speakers, language, backend="piper"):
         speaker_id = speaker["id"]
         speaker_name = speaker["name"]
 
-        suggested = suggest_character(
-            speaker_name,
-            characters
-        )
+        recommendation = recommendations[speaker_id]
+
+        suggested = recommendation["character_id"]
 
         with columns[index]:
 
@@ -72,6 +114,16 @@ def render_casting_editor(speakers, language, backend="piper"):
 
                 st.markdown(
                     f"### Speaker {speaker_id}: {speaker_name}"
+                )
+
+                st.caption(
+                    "Recommended role: "
+                    + recommendation["role"].replace("_", " ").title()
+                )
+
+                st.caption(
+                    "Recommended character: "
+                    + recommendation["character_name"]
                 )
 
                 selected = st.selectbox(
@@ -98,10 +150,13 @@ def render_casting_editor(speakers, language, backend="piper"):
 
                 st.caption(f"Template: {selected}")
 
-                if backend == "indic-parler":
-                    preferred = ["Aman", "Rani"][index]
-                else:
-                    preferred = suggest_voice(index, language)
+                preferred = voice_recommendations[
+                    speaker_id
+                ]["voice_model"]
+
+                st.caption(
+                    f"Recommended voice: {preferred}"
+                )
 
                 voice = st.selectbox(
                     "Voice",

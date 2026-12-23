@@ -1,6 +1,7 @@
 from pathlib import Path
 import streamlit as st
 from components.dialogue_editor import render_story_editor
+from components.ai_story_editor import render_ai_story_generator
 from components.casting_editor import render_casting_editor
 from components.production_panel import render_production_panel
 
@@ -140,16 +141,29 @@ elif page == "Create Video":
             placeholder="Create a funny classroom story..."
         )
 
+    model = st.text_input("AI Model", "qwen2.5:7b")
+
+    generated_story = None
+
+    if mode == "AI Generated Story":
+
+        generated_story = render_ai_story_generator(
+            story,
+            {"English": "en", "Hindi": "hi"}[language],
+            model
+        )
+
     st.session_state.pop("studio_story", None)
     st.session_state.pop("studio_speakers", None)
     st.session_state.pop("studio_casting", None)
 
-    if mode == "Manual Story":
+    if mode == "Manual Story" or generated_story is not None:
 
         structured_story = render_story_editor(
             title,
             story,
-            language={"English": "en", "Hindi": "hi"}[language]
+            language={"English": "en", "Hindi": "hi"}[language],
+            generated_story=generated_story
         )
 
         speakers = st.session_state.get("studio_speakers")
@@ -171,7 +185,8 @@ elif page == "Create Video":
             casting = render_casting_editor(
                 speakers,
                 language_code,
-                backend_code
+                backend_code,
+                story=structured_story
             )
 
             if casting:
@@ -192,7 +207,8 @@ elif page == "Create Video":
         threads = st.slider("CPU Threads", 1, 12, 8)
 
     with c3:
-        model = st.text_input("AI Model", "qwen2.5:7b")
+        st.caption("Frame Rate")
+        st.write("30 FPS")
 
     st.divider()
     st.subheader("Subtitle Style")
@@ -240,7 +256,40 @@ elif page == "Create Video":
         else "viral"
     )
 
-    if mode == "Manual Story":
+    with st.expander("Preview Selected Subtitle Style"):
+
+        st.caption(
+            "Sample video demonstrating the selected style. "
+            "This is not a preview of your current story."
+        )
+
+        preview_path = (
+            ROOT
+            / "outputs"
+            / "subtitle_verification"
+            / "protected_ass_renders"
+            / f"{selected_style.lower()}.mp4"
+        )
+
+        if preview_path.is_file():
+
+            st.video(str(preview_path), width=360)
+
+        else:
+
+            st.info(
+                "Sample preview is unavailable. "
+                "You can still generate your video."
+            )
+
+        if not ass_supported:
+
+            st.caption(
+                "Your current story uses standard SRT rendering."
+            )
+
+
+    if mode == "Manual Story" or generated_story is not None:
 
         render_production_panel(
             episode=episode,
@@ -260,8 +309,7 @@ elif page == "Create Video":
     else:
 
         st.info(
-            "AI-generated story production "
-            "will be connected next."
+            "Generate and review an AI story to begin production."
         )
 
 

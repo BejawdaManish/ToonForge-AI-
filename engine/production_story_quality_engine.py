@@ -1,5 +1,6 @@
 from comedy_planning_engine import generate_comedy_plan
 from copy import deepcopy
+from spoken_dialogue_validator import validate_spoken_dialogue
 import re
 import json
 
@@ -313,9 +314,16 @@ Requirements:
                 temperature=0.7
             )
 
+            # Preserve the selected punchline before validation.
+            dialogue = story["dialogue"]
+
+            if len(dialogue) == 6:
+                dialogue[-1]["text"] = plan["selected_punchline"]
+
             validator(story, config.language)
 
-            dialogue = story["dialogue"]
+            for line in dialogue:
+                validate_spoken_dialogue(line["text"])
 
             if len(dialogue) != 6:
                 raise ValueError(

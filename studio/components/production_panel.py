@@ -1,5 +1,9 @@
 import streamlit as st
 
+from components.speech_repair_panel import render_speech_repair_panel
+from services.production_retry import get_original_settings
+
+
 from services.checkpoint_reader import read_checkpoint
 from services.production_retry import prepare_retry
 from services.runtime_validator import validate_runtime
@@ -420,3 +424,28 @@ def render_production_panel(
     if job_id:
 
         render_job_status(job_id)
+
+        repair_job = manager.get(job_id)
+
+        if repair_job is not None:
+
+            repair_status = repair_job.snapshot()
+
+            if repair_status["status"] == "completed":
+
+                try:
+
+                    settings = get_original_settings(
+                        repair_job.command
+                    )
+
+                    render_speech_repair_panel(
+                        repair_status["episode"],
+                        settings["language"]
+                    )
+
+                except Exception as error:
+
+                    st.warning(
+                        "Speech repair unavailable: " + str(error)
+                    )
