@@ -411,7 +411,7 @@ def build_production_animation(
         arrange_animation_safe(
             scene,
             actors,
-            safety_gap=SAFETY_GAP + 0.10
+            safety_gap=SAFETY_GAP + 0.15
         )
 
         bpy.context.view_layer.update()

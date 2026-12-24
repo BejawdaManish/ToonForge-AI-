@@ -207,14 +207,33 @@ class ContactPreservingWalkingEngine(HeadingAwareWalkingEngine):
             for value in body["rotation"]
         )
 
-        arms = data["arms"]
+        # Synchronize arm movement with the actual
+        # contact-preserving foot placement cycle.
+        arm_phase = (phase / 2.0) % 1.0
 
-        arms["torso_twist_radians"] *= weight
+        arm_input = {
+            "feet": {
+                "Left": {
+                    "phase": arm_phase
+                }
+            }
+        }
 
-        for arm in arms["arms"].values():
+        arms = self.arm_swing.evaluate(
+            arm_input,
+            intensity=weight
+        )
 
-            arm["shoulder_pitch_radians"] *= weight
-            arm["elbow_flexion_radians"] *= weight
+        data["arms"] = arms
+
+        data["arm_coordination"] = {
+            "physical_step_index": index,
+            "physical_step_progress": local,
+            "swinging_foot": active["side"],
+            "arm_phase": arm_phase,
+            "movement_weight": weight,
+            "contact_synchronized": True
+        }
 
         data["transition"] = transition
 

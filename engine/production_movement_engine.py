@@ -2,6 +2,9 @@ import bpy
 import math
 
 from active_speaker_engine import ActiveSpeakerEngine
+from full_body_gesture_coordinator import (
+    FullBodyGestureCoordinator
+)
 
 from mathutils import Vector
 
@@ -127,6 +130,31 @@ def animate_production_movement(
         "listening_movement_frames": 0,
         "idle_movement_frames": 0,
         "dialogue_guard_checks": 0,
+        "gesture_conflict_checks": 0,
+        "gesture_clamped_axes": 0,
+        "gesture_transition_checks": 0,
+        "maximum_gesture_weight_change": 0.0,
+        "arm_overlay_frames": 0,
+        "torso_overlay_frames": 0,
+        "turning_torso_overlay_frames": 0,
+        "turning_torso_protection_checks": 0,
+        "maximum_turning_torso_degrees": 0.0,
+        "head_overlay_frames": 0,
+        "head_overlay_keyframes": 0,
+        "head_overlay_playback_checks": 0,
+        "head_dialogue_protection_checks": 0,
+        "maximum_head_overlay_degrees": 0.0,
+        "maximum_head_overlay_error": 0.0,
+        "torso_overlay_keyframes": 0,
+        "torso_overlay_playback_checks": 0,
+        "maximum_torso_overlay_degrees": 0.0,
+        "maximum_torso_overlay_error": 0.0,
+        "arm_overlay_keyframes": 0,
+        "arm_overlay_playback_checks": 0,
+        "arm_overlay_speaker_checks": 0,
+        "arm_overlay_protected_checks": 0,
+        "maximum_arm_overlay_degrees": 0.0,
+        "maximum_arm_overlay_error": 0.0,
         "shape_key_checks": 0,
         "shape_key_actor_frames": 0,
         "maximum_shape_key_error": 0.0,
@@ -195,7 +223,8 @@ def animate_production_movement(
             "original": {},
             "expected": {},
             "protected_frames": {},
-            "clearances": {}
+            "clearances": {},
+            "arm_samples": {}
         }
 
     shape_key_baselines = {}
@@ -335,6 +364,39 @@ def animate_production_movement(
                         report["maximum_penetration"],
                         result["maximum_penetration"]
                     )
+
+                if mode == "walk":
+
+                    walking = engine.evaluate(elapsed)
+
+                    data["arm_samples"][frame] = {
+                        "arms": walking["arms"]["arms"],
+                        "torso_twist": walking["arms"][
+                            "torso_twist_radians"
+                        ],
+                        "progress": (
+                            (frame - start) / (end - start)
+                        )
+                    }
+
+                if mode == "turn":
+
+                    turning = engine.evaluate(elapsed)
+
+                    data.setdefault("turn_samples", {})[frame] = {
+                        "yaw": turning["head"][
+                            "head_yaw_radians"
+                        ],
+                        "pitch": turning["head"][
+                            "head_pitch_radians"
+                        ],
+                        "torso_twist": turning["body"][
+                            "torso_twist_radians"
+                        ],
+                        "progress": (
+                            (frame - start) / (end - start)
+                        )
+                    }
 
                 current = capture(modified)
 
@@ -610,6 +672,587 @@ def animate_production_movement(
                     raise RuntimeError(
                         f"Foot clearance playback mismatch: "
                         f"{aid}, {frame}, {side}"
+                    )
+
+    # Apply additive arm animation only after the
+    # original physical movement verification.
+
+    gesture_engine = FullBodyGestureCoordinator()
+
+    overlay_data = {}
+
+    for aid, data in actor_data.items():
+
+        rig = data["actor"]["rig"]
+
+        arms = [
+            obj
+            for side in ("Left", "Right")
+            for obj in (
+                rig["arms"][side],
+                rig["elbows"][side]
+            )
+        ]
+
+        overlay_data[aid] = {
+            "arms": arms,
+            "torso": rig["torso"],
+            "head": rig["head"],
+            "head_original": {},
+            "head_expected": {},
+            "torso_original": {},
+            "torso_expected": {},
+            "original": {},
+            "expected": {},
+            "protected": [
+                obj
+                for obj in data["actor"]["collection"].objects
+                if obj not in arms
+                and obj != rig["torso"]
+                and obj != rig["head"]
+            ],
+            "protected_frames": {}
+        }
+
+    # Capture the complete baseline before inserting
+    # any additional animation keys.
+
+    for frame in range(1, total_frames + 1):
+
+        scene.frame_set(frame)
+        bpy.context.view_layer.update()
+
+        for overlay in overlay_data.values():
+
+            overlay["head_original"][frame] = (
+                overlay["head"].rotation_euler.copy()
+            )
+
+            overlay["torso_original"][frame] = (
+                overlay["torso"].rotation_euler.copy()
+            )
+
+            overlay["original"][frame] = {
+                obj.name: obj.rotation_euler.copy()
+                for obj in overlay["arms"]
+            }
+
+            overlay["protected_frames"][frame] = capture(
+                overlay["protected"]
+            )
+
+    for aid, overlay in overlay_data.items():
+
+        data = actor_data[aid]
+        rig = data["actor"]["rig"]
+
+        weights = {}
+
+        for frame in range(1, total_frames + 1):
+
+            time = (frame - 1) / fps
+
+            role = speaker_engine.evaluate_actor(
+                aid, time
+            )["role"]
+
+            sample = data["arm_samples"].get(frame)
+
+            weight = 0.0
+
+            if sample is not None:
+
+                original = overlay["original"][frame]
+
+                rest = overlay["original"][1]
+
+                activity = max(
+                    abs(
+                        original[obj.name][axis]
+                        - rest[obj.name][axis]
+                    )
+                    for obj in overlay["arms"]
+                    for axis in range(3)
+                )
+
+                activity = min(
+                    1.0,
+                    activity / math.radians(20.0)
+                )
+
+                clearance = gesture_engine.dialogue_clearance(
+                    aid,
+                    time,
+                    speaker_engine.timeline
+                )
+
+                weight = gesture_engine.evaluate(
+                    role,
+                    "walk",
+                    sample["progress"],
+                    gesture_activity=activity,
+                    dialogue_clearance=clearance
+                )["arm_weight"]
+
+            weights[frame] = weight
+
+        smoothed_weights = gesture_engine.smooth_weights(
+            weights, fps
+        )
+
+        for frame in range(1, total_frames + 1):
+
+            scene.frame_set(frame)
+            bpy.context.view_layer.update()
+
+            weight = smoothed_weights[frame]
+
+            assert 0.0 <= weight <= weights[frame]
+
+            report["gesture_transition_checks"] += 1
+
+            if frame > 1:
+
+                change = abs(
+                    weight - smoothed_weights[frame - 1]
+                )
+
+                report["maximum_gesture_weight_change"] = max(
+                    report["maximum_gesture_weight_change"],
+                    change
+                )
+
+            sample = data["arm_samples"].get(frame)
+
+            role = speaker_engine.evaluate_actor(
+                aid,
+                (frame - 1) / fps
+            )["role"]
+
+            if role == "speaker":
+
+                assert weight == 0.0
+
+                report["arm_overlay_speaker_checks"] += 1
+
+            if weight > 0.0:
+
+                report["arm_overlay_frames"] += 1
+
+            for side in ("Left", "Right"):
+
+                shoulder = rig["arms"][side]
+                elbow = rig["elbows"][side]
+
+                for obj, channel in (
+                    (shoulder, "shoulder_pitch_radians"),
+                    (elbow, "elbow_flexion_radians")
+                ):
+
+                    original = overlay["original"][frame][
+                        obj.name
+                    ].copy()
+
+                    delta = 0.0
+
+                    if sample is not None:
+
+                        delta = (
+                            -sample["arms"][side][channel]
+                            * weight
+                        )
+
+                    joint = (
+                        "shoulder"
+                        if obj == shoulder
+                        else "elbow"
+                    )
+
+                    resolved = gesture_engine.resolve_overlay(
+                        joint,
+                        original,
+                        (delta, 0.0, 0.0)
+                    )
+
+                    delta = resolved["primary_offset"][0]
+
+                    original.x += delta
+
+                    report["gesture_conflict_checks"] += 1
+
+                    report["gesture_clamped_axes"] += (
+                        resolved["clamped_axes"]
+                    )
+
+                    obj.rotation_euler = original
+
+                    if not obj.keyframe_insert(
+                        data_path="rotation_euler",
+                        index=0,
+                        frame=frame
+                    ):
+
+                        raise RuntimeError(
+                            "Arm overlay keyframe failed"
+                        )
+
+                    report["arm_overlay_keyframes"] += 1
+
+                    report["maximum_arm_overlay_degrees"] = max(
+                        report["maximum_arm_overlay_degrees"],
+                        abs(math.degrees(delta))
+                    )
+
+            bpy.context.view_layer.update()
+
+            torso = overlay["torso"]
+
+            torso_rotation = (
+                overlay["torso_original"][frame].copy()
+            )
+
+            torso_delta = 0.0
+
+            if sample is not None:
+
+                torso_delta = (
+                    sample["torso_twist"]
+                    * weight
+                    * 0.4
+                )
+
+            if role == "speaker":
+
+                assert torso_delta == 0.0
+
+            turn_sample = data.get("turn_samples", {}).get(frame)
+
+            if turn_sample is not None:
+
+                torso_delta = 0.0
+
+                if role == "idle":
+
+                    clearance = 1.0
+                    time = (frame - 1) / fps
+
+                    for line in speaker_engine.timeline:
+
+                        start_time = float(line["start"])
+                        end_time = float(line["end"])
+
+                        if start_time <= time <= end_time:
+                            clearance = 0.0
+                            break
+
+                        distance = min(
+                            abs(time - start_time),
+                            abs(time - end_time)
+                        )
+
+                        clearance = min(
+                            clearance,
+                            distance / gesture_engine.transition_duration
+                        )
+
+                    turn_weight = gesture_engine.evaluate(
+                        role,
+                        "turn",
+                        turn_sample["progress"],
+                        dialogue_clearance=clearance
+                    )["torso_weight"]
+
+                    torso_delta = (
+                        turn_sample["torso_twist"] * turn_weight
+                    )
+
+                else:
+
+                    report["turning_torso_protection_checks"] += 1
+
+            resolved = gesture_engine.resolve_overlay(
+                "torso",
+                torso_rotation,
+                (0.0, 0.0, torso_delta)
+            )
+
+            torso_delta = resolved["primary_offset"][2]
+
+            if turn_sample is not None:
+
+                if role != "idle":
+                    assert torso_delta == 0.0
+
+                if abs(torso_delta) > 1e-8:
+
+                    report["turning_torso_overlay_frames"] += 1
+
+                report["maximum_turning_torso_degrees"] = max(
+                    report["maximum_turning_torso_degrees"],
+                    abs(math.degrees(torso_delta))
+                )
+
+
+            torso_rotation.z += torso_delta
+
+            report["gesture_conflict_checks"] += 1
+
+            report["gesture_clamped_axes"] += (
+                resolved["clamped_axes"]
+            )
+
+            torso.rotation_euler = torso_rotation
+
+            if not torso.keyframe_insert(
+                data_path="rotation_euler",
+                index=2,
+                frame=frame
+            ):
+
+                raise RuntimeError(
+                    "Torso overlay keyframe failed"
+                )
+
+            report["torso_overlay_keyframes"] += 1
+
+            if abs(torso_delta) > 1e-8:
+
+                report["torso_overlay_frames"] += 1
+
+            report["maximum_torso_overlay_degrees"] = max(
+                report["maximum_torso_overlay_degrees"],
+                abs(math.degrees(torso_delta))
+            )
+
+            bpy.context.view_layer.update()
+
+            head = overlay["head"]
+
+            head_rotation = (
+                overlay["head_original"][frame].copy()
+            )
+
+            turn = data.get("turn_samples", {}).get(frame)
+
+            yaw_delta = 0.0
+            pitch_delta = 0.0
+
+            if turn is not None and role == "idle":
+
+                time = (frame - 1) / fps
+
+                clearance = 1.0
+
+                for line in speaker_engine.timeline:
+
+                    start_time = float(line["start"])
+                    end_time = float(line["end"])
+
+                    if start_time <= time <= end_time:
+
+                        clearance = 0.0
+                        break
+
+                    distance = min(
+                        abs(time - start_time),
+                        abs(time - end_time)
+                    )
+
+                    clearance = min(
+                        clearance,
+                        distance / gesture_engine.transition_duration
+                    )
+
+                head_weight = gesture_engine.evaluate(
+                    role,
+                    "turn",
+                    turn["progress"],
+                    dialogue_clearance=clearance
+                )["head_weight"]
+
+                yaw_delta = max(
+                    -math.radians(10.0),
+                    min(
+                        math.radians(10.0),
+                        turn["yaw"] * head_weight
+                    )
+                )
+
+                pitch_delta = turn["pitch"] * head_weight
+
+            if role != "idle":
+
+                assert yaw_delta == 0.0
+                assert pitch_delta == 0.0
+
+                report["head_dialogue_protection_checks"] += 1
+
+            resolved = gesture_engine.resolve_overlay(
+                "head",
+                head_rotation,
+                (pitch_delta, 0.0, yaw_delta)
+            )
+
+            pitch_delta = resolved["primary_offset"][0]
+            yaw_delta = resolved["primary_offset"][2]
+
+            head_rotation.z += yaw_delta
+            head_rotation.x += pitch_delta
+
+            report["gesture_conflict_checks"] += 1
+
+            report["gesture_clamped_axes"] += (
+                resolved["clamped_axes"]
+            )
+
+            head.rotation_euler = head_rotation
+
+            for axis in (0, 2):
+
+                if not head.keyframe_insert(
+                    data_path="rotation_euler",
+                    index=axis,
+                    frame=frame
+                ):
+
+                    raise RuntimeError(
+                        "Head overlay keyframe failed"
+                    )
+
+                report["head_overlay_keyframes"] += 1
+
+            magnitude = math.hypot(
+                yaw_delta, pitch_delta
+            )
+
+            if magnitude > 1e-8:
+
+                report["head_overlay_frames"] += 1
+
+            report["maximum_head_overlay_degrees"] = max(
+                report["maximum_head_overlay_degrees"],
+                math.degrees(magnitude)
+            )
+
+            bpy.context.view_layer.update()
+
+            overlay["head_expected"][frame] = (
+                head.matrix_basis.copy()
+            )
+
+            overlay["torso_expected"][frame] = (
+                torso.matrix_basis.copy()
+            )
+
+            overlay["expected"][frame] = capture(
+                overlay["arms"]
+            )
+
+    # Verify the additive overlay and ensure that
+    # all non-arm local transforms remain unchanged.
+
+    for frame in range(1, total_frames + 1):
+
+        scene.frame_set(frame)
+        bpy.context.view_layer.update()
+
+        for aid, overlay in overlay_data.items():
+
+            head_error = matrix_error(
+                overlay["head"].matrix_basis,
+                overlay["head_expected"][frame]
+            )
+
+            report["maximum_head_overlay_error"] = max(
+                report["maximum_head_overlay_error"],
+                head_error
+            )
+
+            report["head_overlay_playback_checks"] += 1
+
+            if head_error > TOLERANCE:
+
+                raise RuntimeError(
+                    f"Head overlay playback mismatch: "
+                    f"{aid}, {frame}, {head_error}"
+                )
+
+            torso_error = matrix_error(
+                overlay["torso"].matrix_basis,
+                overlay["torso_expected"][frame]
+            )
+
+            report["maximum_torso_overlay_error"] = max(
+                report["maximum_torso_overlay_error"],
+                torso_error
+            )
+
+            report["torso_overlay_playback_checks"] += 1
+
+            if torso_error > TOLERANCE:
+
+                raise RuntimeError(
+                    f"Torso overlay playback mismatch: "
+                    f"{aid}, {frame}, {torso_error}"
+                )
+
+            for obj in overlay["arms"]:
+
+                error = matrix_error(
+                    obj.matrix_basis,
+                    overlay["expected"][frame][obj.name]
+                )
+
+                report["maximum_arm_overlay_error"] = max(
+                    report["maximum_arm_overlay_error"],
+                    error
+                )
+
+                report["arm_overlay_playback_checks"] += 1
+
+                if error > TOLERANCE:
+
+                    raise RuntimeError(
+                        f"Arm overlay playback mismatch: "
+                        f"{aid}, {frame}, {obj.name}"
+                    )
+
+            for obj in overlay["protected"]:
+
+                error = matrix_error(
+                    obj.matrix_basis,
+                    overlay["protected_frames"][frame][obj.name]
+                )
+
+                report["arm_overlay_protected_checks"] += 1
+
+                if error > TOLERANCE:
+
+                    raise RuntimeError(
+                        f"Arm overlay modified protected object: "
+                        f"{aid}, {frame}, {obj.name}"
+                    )
+
+        for actor in actors:
+
+            original = shape_key_baselines[frame][
+                actor["actor_id"]
+            ]
+
+            current = capture_shape_keys(actor)
+
+            if current.keys() != original.keys():
+
+                raise RuntimeError(
+                    "Arm overlay changed shape key structure"
+                )
+
+            for key in original:
+
+                if abs(current[key] - original[key]) > TOLERANCE:
+
+                    raise RuntimeError(
+                        "Arm overlay changed shape key animation"
                     )
 
     if original_timing != (
