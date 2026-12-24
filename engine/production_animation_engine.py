@@ -289,6 +289,28 @@ def build_production_animation(
             "Standing animation failed"
         )
 
+    if any(
+        actor.get("full_body_assembled")
+        for actor in actors
+    ):
+
+        from production_balance_engine import (
+            animate_production_balance
+        )
+
+        print("STAGE 6C: DYNAMIC BALANCE")
+
+        report["balance"] = animate_production_balance(
+            scene,
+            actors,
+            manifest
+        )
+
+        require(
+            report["balance"]["failed"] == 0,
+            "Production balance failed"
+        )
+
     print("STAGE 7: ACTIVE SPEAKER GAZE")
 
     report["gaze"] = animate_multi_character_gaze(
