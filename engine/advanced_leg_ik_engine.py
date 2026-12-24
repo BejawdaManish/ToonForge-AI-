@@ -1,4 +1,4 @@
-﻿import bpy
+import bpy
 import math
 
 from mathutils import Vector
@@ -129,6 +129,59 @@ class AdvancedLegIKEngine:
         )
 
         solved_target = h + direction * distance
+
+        # Preserve an already satisfied IK pose.
+        # Avoid unnecessary rotations near full extension.
+
+        position_error = (a - target).length
+
+        current_rotation = ankle.matrix_world.to_quaternion()
+        target_rotation = target_matrix.to_quaternion()
+
+        orientation_error = (
+            current_rotation.rotation_difference(
+                target_rotation
+            ).angle
+        )
+
+        orientation_error = min(
+            orientation_error,
+            abs(2.0 * math.pi - orientation_error)
+        )
+
+        upper_error = abs((k - h).length - upper)
+        lower_error = abs((a - k).length - lower)
+
+        knee_angle = math.degrees(
+            (k - h).angle(a - k)
+        )
+
+        if (
+            reachable
+            and position_error <= 2e-6
+            and (a - solved_target).length <= 2e-6
+            and orientation_error <= 1e-5
+            and upper_error <= 2e-6
+            and lower_error <= 2e-6
+            and knee_angle <= self.MAXIMUM_KNEE_ANGLE
+        ):
+
+            return {
+                "side": side,
+                "reachable": True,
+                "requested_target": tuple(target),
+                "solved_target": tuple(solved_target),
+                "actual_position": tuple(a),
+                "target_error": position_error,
+                "solve_error": (a - solved_target).length,
+                "upper_length_error": upper_error,
+                "lower_length_error": lower_error,
+                "hip_error": 0.0,
+                "knee_angle": knee_angle,
+                "rotation_error": orientation_error,
+                "clamped": False,
+                "pose_preserved": True
+            }
 
         # Preserve the current knee bending plane.
 

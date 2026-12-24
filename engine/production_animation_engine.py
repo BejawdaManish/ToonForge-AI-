@@ -362,15 +362,47 @@ def build_production_animation(
             "Production breathing failed"
         )
 
-    from production_locomotion_coordinator import (
-        ProductionLocomotionCoordinator
+    movement_instructions = list(
+        locomotion_instructions or []
     )
 
-    locomotion = ProductionLocomotionCoordinator(
-        actors,
-        manifest,
-        locomotion_instructions
+    movement_actor_ids = [
+        item["actor_id"]
+        for item in movement_instructions
+    ]
+
+    use_multi_segment_movement = (
+        any(
+            "mode" in item
+            for item in movement_instructions
+        )
+        or len(movement_actor_ids)
+        != len(set(movement_actor_ids))
     )
+
+    if use_multi_segment_movement:
+
+        from production_movement_coordinator import (
+            ProductionMovementCoordinator
+        )
+
+        locomotion = ProductionMovementCoordinator(
+            actors,
+            manifest,
+            movement_instructions
+        )
+
+    else:
+
+        from production_locomotion_coordinator import (
+            ProductionLocomotionCoordinator
+        )
+
+        locomotion = ProductionLocomotionCoordinator(
+            actors,
+            manifest,
+            movement_instructions
+        )
 
     if locomotion.walking_actors():
 
@@ -410,19 +442,37 @@ def build_production_animation(
 
     if locomotion.walking_actors():
 
-        from production_locomotion_engine import (
-            animate_production_locomotion
-        )
+        if use_multi_segment_movement:
 
-        print("STAGE 6G: PRODUCTION LOCOMOTION")
+            from production_movement_engine import (
+                animate_production_movement
+            )
 
-        report["locomotion"] = animate_production_locomotion(
-            scene,
-            actors,
-            manifest,
-            timeline,
-            locomotion_instructions
-        )
+            print("STAGE 6G: PRODUCTION WALKING AND TURNING")
+
+            report["locomotion"] = animate_production_movement(
+                scene,
+                actors,
+                manifest,
+                timeline,
+                movement_instructions
+            )
+
+        else:
+
+            from production_locomotion_engine import (
+                animate_production_locomotion
+            )
+
+            print("STAGE 6G: PRODUCTION LOCOMOTION")
+
+            report["locomotion"] = animate_production_locomotion(
+                scene,
+                actors,
+                manifest,
+                timeline,
+                movement_instructions
+            )
 
         require(
             report["locomotion"]["failed"] == 0,
