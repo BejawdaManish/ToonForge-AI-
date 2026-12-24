@@ -57,6 +57,13 @@ class IdleOverlayEngine:
             actor_id=actor["actor_id"]
         )
 
+        # Advanced characters use localized breathing deformation.
+        # Preserve secondary idle movement.
+
+        self.engine.engine.breathing_enabled = not bool(
+            actor.get("full_body_assembled", False)
+        )
+
     @staticmethod
     def blend_rotation(base, offset):
 

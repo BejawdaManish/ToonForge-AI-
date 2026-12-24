@@ -98,7 +98,11 @@ class IdleMotionEngine:
             * 2.0 * math.pi / 7.3
         ) % (2.0 * math.pi)
 
-        breathing = math.sin(self.phase)
+        breathing = (
+            math.sin(self.phase)
+            if getattr(self, "breathing_enabled", True)
+            else 0.0
+        )
 
         sway = math.sin(self.secondary_phase)
 

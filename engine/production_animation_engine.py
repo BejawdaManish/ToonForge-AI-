@@ -334,6 +334,29 @@ def build_production_animation(
             "Production balance failed"
         )
 
+    if any(
+        actor.get("full_body_assembled")
+        for actor in actors
+    ):
+
+        from production_breathing_engine import (
+            animate_production_breathing
+        )
+
+        print("STAGE 6E: ADVANCED BREATHING")
+
+        report["breathing"] = animate_production_breathing(
+            scene,
+            actors,
+            manifest,
+            timeline
+        )
+
+        require(
+            report["breathing"]["failed"] == 0,
+            "Production breathing failed"
+        )
+
     print("STAGE 7: ACTIVE SPEAKER GAZE")
 
     report["gaze"] = animate_multi_character_gaze(
