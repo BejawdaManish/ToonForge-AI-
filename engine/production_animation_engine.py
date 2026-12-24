@@ -294,11 +294,34 @@ def build_production_animation(
         for actor in actors
     ):
 
+        from production_weight_shift_engine import (
+            animate_production_weight_shift
+        )
+
+        print("STAGE 6C: NATURAL WEIGHT SHIFTING")
+
+        report["weight_shift"] = animate_production_weight_shift(
+            scene,
+            actors,
+            manifest,
+            timeline
+        )
+
+        require(
+            report["weight_shift"]["failed"] == 0,
+            "Production weight shifting failed"
+        )
+
+    if any(
+        actor.get("full_body_assembled")
+        for actor in actors
+    ):
+
         from production_balance_engine import (
             animate_production_balance
         )
 
-        print("STAGE 6C: DYNAMIC BALANCE")
+        print("STAGE 6D: DYNAMIC BALANCE")
 
         report["balance"] = animate_production_balance(
             scene,
