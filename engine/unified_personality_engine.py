@@ -198,6 +198,24 @@ def animate_personality(
 
     controls = gestures.controls
 
+
+    standing_engine = None
+
+    if (
+        actor is not None
+        and actor.get("full_body_assembled")
+        and natural_pose
+    ):
+
+        from personality_standing_engine import (
+            PersonalityStandingEngine
+        )
+
+        standing_engine = PersonalityStandingEngine(
+            rig,
+            actor["character_id"]
+        )
+
     # Keep legacy gesture controllers unchanged.
     smoothing_controls = list(controls)
 
@@ -447,6 +465,46 @@ def animate_personality(
                         weight
                     )
 
+
+
+        # Advanced standing posture overlay.
+
+        if standing_engine is not None:
+
+            config = standing_engine.evaluate()
+
+            standing_pose = (
+                standing_engine.engine.get_standing_pose(
+                    strength=config["strength"],
+                    asymmetry=config["asymmetry"]
+                )
+            )
+
+            blend = 1.0 if role == "idle" else 0.20
+
+            if body_engine is not None:
+
+                if body_state["role"] == "idle":
+                    blend = 1.0
+                else:
+                    blend = 0.35 * (
+                        1.0 - max(
+                            0.0,
+                            min(1.0, body_result["envelope"])
+                        )
+                    )
+
+            for obj in controls:
+
+                target = standing_pose.get(obj.name)
+
+                if target is not None:
+
+                    obj.rotation_euler = mix(
+                        tuple(obj.rotation_euler),
+                        target,
+                        blend
+                    )
 
         # Collect raw gesture trajectories.
 

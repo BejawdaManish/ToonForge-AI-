@@ -1,4 +1,4 @@
-﻿import math
+import math
 import bpy
 
 SIDES = ("Left", "Right")
@@ -42,8 +42,42 @@ class NaturalPoseEngine:
             elbow = self.rig["elbows"][side]
             wrist = self.rig["hands"][side]
 
-            if shoulder.parent != self.rig["root"]:
-                raise RuntimeError("Invalid shoulder hierarchy")
+            allowed_parents = [self.rig["root"]]
+
+            for key in ("pelvis", "torso"):
+
+                parent = self.rig.get(key)
+
+                if parent is not None:
+                    allowed_parents.append(parent)
+
+            if shoulder.parent not in allowed_parents:
+
+                raise RuntimeError(
+                    f"Invalid shoulder hierarchy: "
+                    f"{shoulder.name}, "
+                    f"parent={shoulder.parent}"
+                )
+
+            ancestor = shoulder.parent
+            visited = set()
+
+            while ancestor is not None:
+
+                if ancestor.name in visited:
+                    raise RuntimeError("Cyclic shoulder hierarchy")
+
+                visited.add(ancestor.name)
+
+                if ancestor == self.rig["root"]:
+                    break
+
+                ancestor = ancestor.parent
+
+            if ancestor != self.rig["root"]:
+                raise RuntimeError(
+                    "Shoulder disconnected from actor root"
+                )
 
             if elbow.parent != shoulder:
                 raise RuntimeError("Invalid elbow hierarchy")
@@ -113,6 +147,82 @@ class NaturalPoseEngine:
                 ):
                     raise RuntimeError(
                         f"Invalid rotation: {obj.name}"
+                    )
+
+                obj.rotation_euler = rotation
+
+        bpy.context.view_layer.update()
+
+        return pose
+
+
+    def get_standing_pose(self, strength=1.0, asymmetry=0.35):
+
+        if not all(
+            math.isfinite(v)
+            for v in (strength, asymmetry)
+        ):
+            raise ValueError("Invalid standing pose parameters")
+
+        strength = max(0.0, min(1.0, strength))
+        asymmetry = max(-1.0, min(1.0, asymmetry))
+
+        pose = {}
+
+        for side in SIDES:
+
+            sign = -1 if side == "Left" else 1
+            variation = sign * asymmetry
+
+            rotations = {
+                "arms": (
+                    2.0 + variation * 3.0,
+                    sign * (9.0 + variation * 2.0),
+                    variation * 2.0
+                ),
+                "elbows": (
+                    -3.0 + variation * 2.0,
+                    -sign * (9.0 + variation * 2.0),
+                    0.0
+                ),
+                "hands": (
+                    2.0,
+                    -sign * 4.0,
+                    variation * 2.0
+                )
+            }
+
+            for group, degrees in rotations.items():
+
+                obj = self.rig[group][side]
+
+                pose[obj.name] = tuple(
+                    math.radians(value) * strength
+                    for value in degrees
+                )
+
+        return pose
+
+    def apply_standing(self, strength=1.0, asymmetry=0.35):
+
+        pose = self.get_standing_pose(
+            strength,
+            asymmetry
+        )
+
+        for group, limit in JOINT_LIMITS.items():
+
+            for side in SIDES:
+
+                obj = self.rig[group][side]
+                rotation = pose[obj.name]
+
+                if not all(
+                    math.isfinite(v) and abs(v) <= limit
+                    for v in rotation
+                ):
+                    raise RuntimeError(
+                        f"Invalid standing rotation: {obj.name}"
                     )
 
                 obj.rotation_euler = rotation

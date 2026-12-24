@@ -266,6 +266,29 @@ def build_production_animation(
         scene, actors
     )
 
+
+    if any(
+        actor.get("full_body_assembled")
+        for actor in actors
+    ):
+
+        from production_standing_engine import (
+            animate_production_standing
+        )
+
+        print("STAGE 6B: NATURAL STANDING POSTURE")
+
+        report["standing"] = animate_production_standing(
+            scene,
+            actors,
+            manifest
+        )
+
+        require(
+            report["standing"]["failed"] == 0,
+            "Standing animation failed"
+        )
+
     print("STAGE 7: ACTIVE SPEAKER GAZE")
 
     report["gaze"] = animate_multi_character_gaze(
