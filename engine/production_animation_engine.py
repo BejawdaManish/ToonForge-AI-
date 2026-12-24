@@ -48,7 +48,11 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-def verify_spacing(scene, actors, rearrange=True):
+def verify_spacing(
+    scene,
+    actors,
+    rearrange=True
+):
 
     if rearrange:
         arrange_animation_safe(
@@ -80,7 +84,8 @@ def build_production_animation(
     manifest,
     timeline,
     cues,
-    audio_path
+    audio_path,
+    locomotion_instructions=None
 ):
 
     characters = list(characters)
@@ -357,9 +362,33 @@ def build_production_animation(
             "Production breathing failed"
         )
 
+    from production_locomotion_coordinator import (
+        ProductionLocomotionCoordinator
+    )
+
+    locomotion = ProductionLocomotionCoordinator(
+        actors,
+        manifest,
+        locomotion_instructions
+    )
+
+    if locomotion.walking_actors():
+
+        print("LOCOMOTION SAFETY LAYOUT")
+
+        arrange_animation_safe(
+            scene,
+            actors,
+            safety_gap=SAFETY_GAP + 0.10
+        )
+
+        bpy.context.view_layer.update()
+
+    stationary_actors = locomotion.stationary_actors()
+
     if any(
         actor.get("full_body_assembled")
-        for actor in actors
+        for actor in stationary_actors
     ):
 
         from production_foot_locking_engine import (
@@ -370,13 +399,34 @@ def build_production_animation(
 
         report["foot_locking"] = animate_production_foot_locking(
             scene,
-            actors,
+            stationary_actors,
             manifest
         )
 
         require(
             report["foot_locking"]["failed"] == 0,
             "Production foot locking failed"
+        )
+
+    if locomotion.walking_actors():
+
+        from production_locomotion_engine import (
+            animate_production_locomotion
+        )
+
+        print("STAGE 6G: PRODUCTION LOCOMOTION")
+
+        report["locomotion"] = animate_production_locomotion(
+            scene,
+            actors,
+            manifest,
+            timeline,
+            locomotion_instructions
+        )
+
+        require(
+            report["locomotion"]["failed"] == 0,
+            "Production locomotion failed"
         )
 
     print("STAGE 7: ACTIVE SPEAKER GAZE")
@@ -393,9 +443,35 @@ def build_production_animation(
 
     audit_gestures(scene, actors, "06_final")
 
-    report["final_spacing"] = verify_spacing(
-        scene, actors, rearrange=False
-    )
+    if locomotion.walking_actors():
+
+        from locomotion_collision_engine import (
+            verify_locomotion_spacing
+        )
+
+        report["final_spacing"] = verify_locomotion_spacing(
+            scene,
+            actors,
+            safety_gap=SAFETY_GAP
+        )
+
+        require(
+            report["final_spacing"]["collision_frames"] == 0,
+            "Locomotion character collision detected"
+        )
+
+        require(
+            report["final_spacing"]["minimum_horizontal_gap"] >= 0.2499,
+            "Insufficient locomotion character spacing"
+        )
+
+    else:
+
+        report["final_spacing"] = verify_spacing(
+            scene,
+            actors,
+            rearrange=False
+        )
 
     report["final_sync"] = verify_shared_playback(
         scene,
