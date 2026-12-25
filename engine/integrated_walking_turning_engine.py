@@ -7,6 +7,10 @@ from walking_turning_coordinator import WalkingTurningCoordinator
 from contact_preserving_walking_engine import ContactPreservingWalkingEngine
 from production_turning_engine import ProductionTurningEngine
 
+from personality_movement_profile_engine import (
+    PersonalityMovementProfile
+)
+
 
 class IntegratedWalkingTurningEngine:
 
@@ -124,10 +128,22 @@ class IntegratedWalkingTurningEngine:
 
             if mode == "walk":
 
+                speed_factor = segment["speed_factor"]
+
+                if segment.get("personality_movement", False):
+
+                    profile = PersonalityMovementProfile.from_character(
+                        self.actor["character_id"]
+                    )
+
+                    speed_factor = profile.walking_speed(
+                        speed_factor
+                    )
+
                 engine = ContactPreservingWalkingEngine(
                     self.actor,
                     duration=segment["duration"],
-                    speed_factor=segment["speed_factor"],
+                    speed_factor=speed_factor,
                     ground_height=self.ground_height
                 )
 
@@ -137,7 +153,10 @@ class IntegratedWalkingTurningEngine:
                     self.actor,
                     angle=segment["angle"],
                     duration=segment["duration"],
-                    ground_height=self.ground_height
+                    ground_height=self.ground_height,
+                    personality_movement=segment.get(
+                        "personality_movement", False
+                    )
                 )
 
             print(

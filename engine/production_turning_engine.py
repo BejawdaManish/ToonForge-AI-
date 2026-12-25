@@ -1,9 +1,13 @@
-﻿import math
+import math
 
 import bpy
 from mathutils import Vector, Matrix
 
 from turning_motion_engine import TurningMotionEngine
+
+from personality_turning_motion_engine import (
+    PersonalityTurningMotionEngine
+)
 from turning_foot_placement_engine import TurningFootPlacementEngine
 from turning_body_coordination_engine import TurningBodyCoordinationEngine
 from turning_head_anticipation_engine import TurningHeadAnticipationEngine
@@ -20,7 +24,8 @@ class ProductionTurningEngine:
         actor,
         angle=90.0,
         duration=4.0,
-        ground_height=None
+        ground_height=None,
+        personality_movement=False
     ):
 
         if not actor.get("full_body_assembled"):
@@ -89,11 +94,25 @@ class ProductionTurningEngine:
         if self.stance_width <= self.TOLERANCE:
             raise ValueError("Invalid stance width")
 
+        if type(personality_movement) is not bool:
+            raise ValueError(
+                "Invalid personality movement flag"
+            )
+
+        self.personality_motion = (
+            PersonalityTurningMotionEngine(
+                actor["character_id"]
+            )
+            if personality_movement
+            else None
+        )
+
         self.turn = TurningMotionEngine(
             start_heading=0.0,
             target_heading=angle,
             duration=duration,
-            direction="left" if angle >= 0 else "right"
+            direction="left" if angle >= 0 else "right",
+            personality_motion=self.personality_motion
         )
 
         self.feet = TurningFootPlacementEngine(
@@ -103,12 +122,47 @@ class ProductionTurningEngine:
             maximum_step_angle=45.0
         )
 
+        torso_strength = 1.0
+
+        if self.personality_motion is not None:
+
+            movement_profile = (
+                self.personality_motion.profile.evaluate()
+            )
+
+            torso_strength = movement_profile[
+                "turning_motion_scale"
+            ]
+
         self.body = TurningBodyCoordinationEngine(
-            self.feet
+            self.feet,
+            personality_torso_strength=torso_strength
         )
 
+        head_strength = 1.0
+
+        if self.personality_motion is not None:
+
+            from personality_orientation_engine import (
+                PersonalityOrientationEngine
+            )
+
+            profile = self.personality_motion.profile.profile
+
+            head_strength = (
+                PersonalityOrientationEngine.PROFILES[
+                    profile.type
+                ][0]
+                * profile.head_motion_intensity
+            )
+
+            if not profile.enabled("head_motion"):
+
+                head_strength = 0.0
+
         self.head = TurningHeadAnticipationEngine(
-            self.body
+            self.body,
+            personality_strength=head_strength
         )
 
         self.controllers = [

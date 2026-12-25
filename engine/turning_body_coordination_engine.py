@@ -1,4 +1,4 @@
-﻿import math
+import math
 
 from turning_motion_engine import TurningMotionEngine
 from turning_foot_placement_engine import TurningFootPlacementEngine
@@ -12,7 +12,8 @@ class TurningBodyCoordinationEngine:
         lateral_ratio=0.30,
         lowering_ratio=0.06,
         maximum_torso_twist=12.0,
-        maximum_pelvis_tilt=3.0
+        maximum_pelvis_tilt=3.0,
+        personality_torso_strength=1.0
     ):
 
         if not isinstance(
@@ -21,7 +22,11 @@ class TurningBodyCoordinationEngine:
         ):
             raise TypeError("Turning foot engine required")
 
+        if isinstance(personality_torso_strength, bool):
+            raise ValueError("Invalid personality torso strength")
+
         limits = (
+            (personality_torso_strength, 0.0, 1.0),
             (lateral_ratio, 0.0, 0.5),
             (lowering_ratio, 0.0, 0.15),
             (maximum_torso_twist, 0.0, 25.0),
@@ -37,6 +42,10 @@ class TurningBodyCoordinationEngine:
                 raise ValueError(
                     "Invalid body coordination parameter"
                 )
+
+        self.personality_torso_strength = (
+            personality_torso_strength
+        )
 
         self.foot_engine = foot_engine
         self.turn = foot_engine.turn
@@ -134,6 +143,7 @@ class TurningBodyCoordinationEngine:
         torso_twist = (
             direction
             * self.maximum_torso_twist
+            * self.personality_torso_strength
             * velocity_weight
         )
 
@@ -180,6 +190,8 @@ class TurningBodyCoordinationEngine:
                 self.maximum_pelvis_tilt,
             "support_aware_weight_transfer": True,
             "pelvis_rotation_coordination": True,
+            "personality_torso_strength":
+                self.personality_torso_strength,
             "torso_rotation_overlay": True,
             "smooth_body_transitions": True
         }

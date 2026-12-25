@@ -479,6 +479,34 @@ def build_production_animation(
             "Production locomotion failed"
         )
 
+    if (
+        use_multi_segment_movement
+        and locomotion.walking_actors()
+        and any(
+            item.get("personality_movement", False)
+            for item in movement_instructions
+        )
+    ):
+
+        from production_locomotion_safety_engine import (
+            correct_production_locomotion_spacing
+        )
+
+        print("STAGE 6H: LOCOMOTION SAFETY CORRECTION")
+
+        report["locomotion_safety"] = (
+            correct_production_locomotion_spacing(
+                scene,
+                actors,
+                safety_gap=SAFETY_GAP
+            )
+        )
+
+        require(
+            report["locomotion_safety"]["failed"] == 0,
+            "Locomotion safety correction failed"
+        )
+
     print("STAGE 7: ACTIVE SPEAKER GAZE")
 
     report["gaze"] = animate_multi_character_gaze(

@@ -1,4 +1,4 @@
-﻿import math
+import math
 
 
 class WalkingTurningCoordinator:
@@ -38,6 +38,21 @@ class WalkingTurningCoordinator:
                 "start_heading": heading,
                 "end_heading": heading
             }
+
+            if mode in ("walk", "turn"):
+
+                personality_movement = instruction.get(
+                    "personality_movement", False
+                )
+
+                if type(personality_movement) is not bool:
+                    raise ValueError(
+                        "Invalid personality movement flag"
+                    )
+
+                segment["personality_movement"] = (
+                    personality_movement
+                )
 
             if mode == "walk":
 

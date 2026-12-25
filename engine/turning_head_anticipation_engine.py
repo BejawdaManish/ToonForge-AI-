@@ -1,4 +1,4 @@
-﻿import math
+import math
 
 from turning_motion_engine import TurningMotionEngine
 from turning_body_coordination_engine import TurningBodyCoordinationEngine
@@ -11,7 +11,8 @@ class TurningHeadAnticipationEngine:
         body_engine,
         anticipation_time=0.25,
         maximum_head_yaw=25.0,
-        maximum_head_pitch=2.0
+        maximum_head_pitch=2.0,
+        personality_strength=1.0
     ):
 
         if not isinstance(
@@ -21,6 +22,7 @@ class TurningHeadAnticipationEngine:
             raise TypeError("Turning body engine required")
 
         limits = (
+            (personality_strength, 0.0, 1.0),
             (anticipation_time, 0.0, 1.0),
             (maximum_head_yaw, 0.0, 45.0),
             (maximum_head_pitch, 0.0, 10.0)
@@ -35,6 +37,8 @@ class TurningHeadAnticipationEngine:
                 raise ValueError(
                     "Invalid head anticipation parameter"
                 )
+
+        self.personality_strength = personality_strength
 
         self.body_engine = body_engine
         self.turn = body_engine.turn
@@ -107,6 +111,9 @@ class TurningHeadAnticipationEngine:
             * envelope
         )
 
+        head_yaw *= self.personality_strength
+        head_pitch *= self.personality_strength
+
         head_heading = torso_heading + head_yaw
 
         return {
@@ -138,6 +145,8 @@ class TurningHeadAnticipationEngine:
                 self.maximum_head_yaw,
             "maximum_head_pitch":
                 self.maximum_head_pitch,
+            "personality_strength":
+                self.personality_strength,
             "predictive_head_motion": True,
             "torso_relative_rotation": True,
             "smooth_head_transitions": True,

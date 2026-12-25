@@ -1,0 +1,325 @@
+import bpy
+import sys
+import json
+import time
+import os
+import math
+
+from pathlib import Path
+from mathutils import Vector
+
+ROOT = Path(__file__).resolve().parents[1]
+
+sys.path.insert(0, str(ROOT / "engine"))
+
+os.environ["TOONFORGE_ADVANCED_BODY"] = "1"
+
+from dialogue_sync_engine import load_audio_data
+
+from production_animation_engine import (
+    build_production_animation
+)
+
+started = time.perf_counter()
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+
+scene = bpy.context.scene
+
+manifest, timeline, cues, audio_path = (
+    load_audio_data("story")
+)
+
+assert int(manifest["total_frames"]) >= 421
+assert float(manifest["fps"]) == 30.0
+
+characters = [
+    ("A", "athlete_01"),
+    ("B", "doctor_01")
+]
+
+instructions = [
+    {
+        "actor_id": "A",
+        "mode": "walk",
+        "start_frame": 31,
+        "end_frame": 151,
+        "speed_factor": 0.75,
+        "personality_movement": True
+    },
+    {
+        "actor_id": "A",
+        "mode": "turn",
+        "start_frame": 151,
+        "end_frame": 271,
+        "angle": -90,
+        "personality_movement": True
+    },
+    {
+        "actor_id": "A",
+        "mode": "walk",
+        "start_frame": 271,
+        "end_frame": 391,
+        "speed_factor": 0.75,
+        "personality_movement": True
+    },
+    {
+        "actor_id": "B",
+        "mode": "walk",
+        "start_frame": 31,
+        "end_frame": 151,
+        "speed_factor": 0.75,
+        "personality_movement": True
+    },
+    {
+        "actor_id": "B",
+        "mode": "turn",
+        "start_frame": 151,
+        "end_frame": 271,
+        "angle": 90,
+        "personality_movement": True
+    },
+    {
+        "actor_id": "B",
+        "mode": "walk",
+        "start_frame": 271,
+        "end_frame": 391,
+        "speed_factor": 0.75,
+        "personality_movement": True
+    }
+]
+
+actors, report = build_production_animation(
+    scene,
+    characters,
+    manifest,
+    timeline,
+    cues,
+    audio_path,
+    locomotion_instructions=instructions
+)
+
+movement = report["locomotion"]
+
+assert movement["failed"] == 0
+assert movement["moving_actors"] == 2
+assert movement["stationary_actors"] == 0
+assert movement["walking_segments"] == 4
+assert movement["turning_segments"] == 2
+
+total = int(manifest["total_frames"])
+
+assert movement["actor_frames"] == total * 2
+assert movement["dialogue_guard_checks"] == total * 6
+assert movement["shape_key_checks"] > 0
+
+for key in (
+    "maximum_target_error",
+    "maximum_penetration",
+    "maximum_boundary_error",
+    "maximum_protected_error",
+    "maximum_playback_error",
+    "maximum_shape_key_error"
+):
+
+    assert movement[key] <= 0.0001, key
+
+assert movement["maximum_heading_error"] <= 0.001
+
+spacing = report["final_spacing"]
+
+assert spacing["collision_frames"] == 0
+assert spacing["unsafe_pair_frames"] == 0
+assert spacing["pair_checks"] == total
+assert spacing["minimum_horizontal_gap"] >= 0.2499
+
+assert report["gaze"]["failed"] == 0
+
+actor_map = {
+    actor["actor_id"]: actor
+    for actor in actors
+}
+
+roots = {
+    aid: actor["rig"]["root"]
+    for aid, actor in actor_map.items()
+}
+
+
+def heading(root):
+
+    forward = root.matrix_world.to_3x3() @ Vector(
+        (0.0, -1.0, 0.0)
+    )
+
+    return math.degrees(
+        math.atan2(forward.x, -forward.y)
+    )
+
+
+positions = {
+    aid: {} for aid in roots
+}
+
+headings = {
+    aid: {} for aid in roots
+}
+
+before = {
+    aid: 0.0 for aid in roots
+}
+
+after = {
+    aid: 0.0 for aid in roots
+}
+
+simultaneous_movement_frames = 0
+
+previous_positions = {}
+
+for frame in range(1, total + 1):
+
+    scene.frame_set(frame)
+    bpy.context.view_layer.update()
+
+    moving_count = 0
+
+    for aid, root in roots.items():
+
+        position = root.matrix_world.translation.copy()
+
+        if frame in (1, 31, 151, 271, 391, total):
+
+            positions[aid][frame] = position.copy()
+            headings[aid][frame] = heading(root)
+
+        if frame <= 31:
+
+            before[aid] = max(
+                before[aid],
+                (position - positions[aid][1]).length
+            )
+
+        if frame >= 391:
+
+            after[aid] = max(
+                after[aid],
+                (position - positions[aid][391]).length
+            )
+
+        if aid in previous_positions:
+
+            displacement = (
+                position - previous_positions[aid]
+            ).length
+
+            if displacement > 0.000001:
+                moving_count += 1
+
+        previous_positions[aid] = position.copy()
+
+    if moving_count == len(roots):
+        simultaneous_movement_frames += 1
+
+verification = {}
+
+for aid in roots:
+
+    first = (
+        positions[aid][151] - positions[aid][31]
+    )
+
+    second = (
+        positions[aid][391] - positions[aid][271]
+    )
+
+    assert first.length > 0
+    assert second.length > 0
+
+    direction_change = math.degrees(
+        first.angle(second)
+    )
+
+    assert abs(direction_change - 90.0) <= 0.01
+
+    expected_turn = -90.0 if aid == "A" else 90.0
+
+    heading_error = abs(
+        (
+            headings[aid][total]
+            - headings[aid][1]
+            - expected_turn
+            + 180.0
+        ) % 360.0 - 180.0
+    )
+
+    assert heading_error <= 0.001
+    assert before[aid] <= 0.0001
+    assert after[aid] <= 0.0001
+
+    verification[aid] = {
+        "first_walk_distance": first.length,
+        "second_walk_distance": second.length,
+        "direction_change": direction_change,
+        "final_heading": headings[aid][total],
+        "heading_error": heading_error,
+        "before_displacement": before[aid],
+        "after_displacement": after[aid]
+    }
+
+assert simultaneous_movement_frames > 0
+
+report["movement_verification"] = {
+    "actors": verification,
+    "simultaneous_movement_frames":
+        simultaneous_movement_frames,
+    "pair_checks": spacing["pair_checks"],
+    "collision_frames": spacing["collision_frames"],
+    "unsafe_pair_frames": spacing["unsafe_pair_frames"],
+    "minimum_safe_gap":
+        spacing["minimum_horizontal_gap"],
+    "failed": 0
+}
+
+report["summary"]["execution_time"] = round(
+    time.perf_counter() - started, 3
+)
+
+output = ROOT / "outputs" / "athlete_doctor_safety"
+
+output.mkdir(parents=True, exist_ok=True)
+
+report_path = output / "athlete_doctor_safety_report.json"
+
+report_path.write_text(
+    json.dumps(report, indent=4),
+    encoding="utf-8"
+)
+
+scene.frame_set(1)
+
+blend_path = output / "athlete_doctor_safety.blend"
+
+bpy.context.preferences.filepaths.save_version = 0
+
+bpy.ops.wm.save_as_mainfile(
+    filepath=str(blend_path)
+)
+
+print("=" * 60)
+print("MULTI CHARACTER MOVEMENT SUMMARY")
+print("=" * 60)
+
+for key, value in report["summary"].items():
+    print(key.upper(), ":", value)
+
+for key, value in movement.items():
+    print(key.upper(), ":", value)
+
+for key, value in report["movement_verification"].items():
+    print(key.upper(), ":", value)
+
+print("REPORT:", report_path)
+print("BLEND:", blend_path)
+
+print("TOONFORGE ATHLETE DOCTOR SAFETY SUCCESS")

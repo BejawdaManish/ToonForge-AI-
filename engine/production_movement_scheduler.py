@@ -1,4 +1,8 @@
-﻿import math
+import math
+
+from personality_movement_profile_engine import (
+    PersonalityMovementProfile
+)
 
 
 class ProductionMovementScheduler:
@@ -79,6 +83,28 @@ class ProductionMovementScheduler:
                 if not math.isfinite(speed) or not 0.5 <= speed <= 1.5:
                     raise ValueError("Invalid walking speed")
 
+                personality_movement = instruction.get(
+                    "personality_movement", False
+                )
+
+                if type(personality_movement) is not bool:
+                    raise ValueError(
+                        "Invalid personality movement flag"
+                    )
+
+                segment["base_speed_factor"] = speed
+                segment["personality_movement"] = personality_movement
+
+                if personality_movement:
+
+                    profile = PersonalityMovementProfile.from_character(
+                        self.actors[aid]["character_id"]
+                    )
+
+                    segment["personality"] = profile.profile.type
+
+                    speed = profile.walking_speed(speed)
+
                 segment["speed_factor"] = speed
 
             elif mode == "turn":
@@ -90,6 +116,27 @@ class ProductionMovementScheduler:
                     or not 0 < abs(angle) <= 180
                 ):
                     raise ValueError("Invalid turning angle")
+
+                personality_movement = instruction.get(
+                    "personality_movement", False
+                )
+
+                if type(personality_movement) is not bool:
+                    raise ValueError(
+                        "Invalid personality movement flag"
+                    )
+
+                segment["personality_movement"] = (
+                    personality_movement
+                )
+
+                if personality_movement:
+
+                    profile = PersonalityMovementProfile.from_character(
+                        self.actors[aid]["character_id"]
+                    )
+
+                    segment["personality"] = profile.profile.type
 
                 segment["angle"] = angle
 
@@ -258,6 +305,10 @@ class ProductionMovementScheduler:
             elif segment["mode"] == "turn":
 
                 instruction["angle"] = segment["angle"]
+
+                if segment.get("personality_movement", False):
+
+                    instruction["personality_movement"] = True
 
             result.append(instruction)
 

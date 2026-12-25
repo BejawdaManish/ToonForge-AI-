@@ -1,4 +1,4 @@
-﻿import math
+import math
 
 
 class TurningMotionEngine:
@@ -8,7 +8,8 @@ class TurningMotionEngine:
         start_heading=0.0,
         target_heading=90.0,
         duration=1.5,
-        direction="shortest"
+        direction="shortest",
+        personality_motion=None
     ):
 
         values = (
@@ -40,6 +41,7 @@ class TurningMotionEngine:
 
         self.duration = duration
         self.direction = direction
+        self.personality_motion = personality_motion
 
         self.angle = self.resolve_angle(
             self.start_heading,
@@ -103,7 +105,23 @@ class TurningMotionEngine:
 
         progress = t / self.duration
 
-        weight = self.smooth(progress)
+        adjusted = progress
+        derivative = 1.0
+        second_derivative = 0.0
+
+        if self.personality_motion is not None:
+
+            timing = self.personality_motion.evaluate(
+                progress
+            )
+
+            adjusted = timing["adjusted_progress"]
+            derivative = timing["progress_derivative"]
+            second_derivative = timing[
+                "progress_second_derivative"
+            ]
+
+        weight = self.smooth(adjusted)
 
         rotation = self.angle * weight
 
@@ -111,13 +129,19 @@ class TurningMotionEngine:
 
         velocity = (
             self.angle
-            * self.smooth_velocity(progress)
+            * self.smooth_velocity(adjusted)
+            * derivative
             / self.duration
         )
 
         acceleration = (
             self.angle
-            * self.smooth_acceleration(progress)
+            * (
+                self.smooth_acceleration(adjusted)
+                * derivative ** 2
+                + self.smooth_velocity(adjusted)
+                * second_derivative
+            )
             / self.duration ** 2
         )
 
@@ -133,11 +157,11 @@ class TurningMotionEngine:
 
             state = "standing_after"
 
-        elif progress < 0.5:
+        elif acceleration * self.angle > 1e-9:
 
             state = "accelerating"
 
-        elif progress > 0.5:
+        elif acceleration * self.angle < -1e-9:
 
             state = "decelerating"
 
@@ -150,6 +174,7 @@ class TurningMotionEngine:
         return {
             "elapsed": t,
             "progress": progress,
+            "adjusted_progress": adjusted,
             "state": state,
             "heading_degrees": self.normalize(heading),
             "unwrapped_heading_degrees": heading,
@@ -180,7 +205,14 @@ class TurningMotionEngine:
             "duration": self.duration,
             "direction": self.direction,
             "peak_angular_velocity": (
-                abs(self.angle) * 1.875 / self.duration
+                max(
+                    abs(self.evaluate(
+                        self.duration * i / 1000
+                    )["angular_velocity"])
+                    for i in range(1001)
+                )
+                if self.personality_motion is not None
+                else abs(self.angle) * 1.875 / self.duration
             ),
             "smooth_acceleration": True,
             "smooth_deceleration": True,

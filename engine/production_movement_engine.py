@@ -312,7 +312,10 @@ def animate_production_movement(
                     actor,
                     angle=segment["angle"],
                     duration=segment["duration"],
-                    ground_height=ground
+                    ground_height=ground,
+                    personality_movement=segment.get(
+                        "personality_movement", False
+                    )
                 )
 
                 expected_heading += segment["angle"]
@@ -679,6 +682,27 @@ def animate_production_movement(
 
     gesture_engine = FullBodyGestureCoordinator()
 
+    from segment_gesture_coordinator import (
+        SegmentGestureCoordinator
+    )
+
+    segment_gesture_engines = {
+        aid: SegmentGestureCoordinator(
+            data["actor"]["character_id"]
+        )
+        for aid, data in actor_data.items()
+    }
+
+    gesture_segments = {
+        aid: {
+            frame: coordinator.scheduler.evaluate(
+                aid, frame
+            )
+            for frame in range(1, total_frames + 1)
+        }
+        for aid in actor_data
+    }
+
     overlay_data = {}
 
     for aid, data in actor_data.items():
@@ -748,6 +772,9 @@ def animate_production_movement(
 
         weights = {}
 
+        segment_engine = segment_gesture_engines[aid]
+        frame_segments = gesture_segments[aid]
+
         for frame in range(1, total_frames + 1):
 
             time = (frame - 1) / fps
@@ -755,6 +782,12 @@ def animate_production_movement(
             role = speaker_engine.evaluate_actor(
                 aid, time
             )["role"]
+
+            gesture_engine = segment_gesture_engines[
+                aid
+            ].resolve(
+                gesture_segments[aid][frame]
+            )
 
             sample = data["arm_samples"].get(frame)
 
@@ -796,8 +829,10 @@ def animate_production_movement(
 
             weights[frame] = weight
 
-        smoothed_weights = gesture_engine.smooth_weights(
-            weights, fps
+        smoothed_weights = segment_engine.smooth_weights(
+            weights,
+            frame_segments,
+            fps
         )
 
         for frame in range(1, total_frames + 1):
@@ -821,6 +856,12 @@ def animate_production_movement(
                     report["maximum_gesture_weight_change"],
                     change
                 )
+
+            gesture_engine = segment_gesture_engines[
+                aid
+            ].resolve(
+                gesture_segments[aid][frame]
+            )
 
             sample = data["arm_samples"].get(frame)
 
@@ -1031,6 +1072,8 @@ def animate_production_movement(
             head_rotation = (
                 overlay["head_original"][frame].copy()
             )
+
+            gesture_engine = segment_gesture_engines[aid].resolve(gesture_segments[aid][frame])
 
             turn = data.get("turn_samples", {}).get(frame)
 
