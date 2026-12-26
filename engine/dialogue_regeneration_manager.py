@@ -1,4 +1,4 @@
-﻿import json
+import json
 import hashlib
 import subprocess
 import re
@@ -133,6 +133,39 @@ class DialogueRegenerationManager:
                 "Only Indic Parler is supported currently"
             )
 
+        import os
+
+        speech_config = manifest.get(
+            "hindi_hinglish_speech",
+            {
+                "enabled": False,
+                "profile_version": 1,
+                "language": "hi",
+                "backend": "indic-parler"
+            }
+        )
+
+        if not isinstance(speech_config, dict):
+            raise ValueError("Invalid speech configuration")
+
+        if type(speech_config.get("enabled")) is not bool:
+            raise ValueError("Invalid speech preparation flag")
+
+        if speech_config.get("profile_version") != 1:
+            raise ValueError("Unsupported speech profile version")
+
+        if speech_config.get("language") != "hi":
+            raise ValueError("Invalid speech preparation language")
+
+        if speech_config.get("backend") != "indic-parler":
+            raise ValueError("Speech preparation backend mismatch")
+
+        worker_environment = os.environ.copy()
+
+        worker_environment[
+            "TOONFORGE_HINDI_HINGLISH_SPEECH"
+        ] = "1" if speech_config["enabled"] else "0"
+
         dialogue = story["dialogue"]
 
         if (
@@ -163,6 +196,7 @@ class DialogueRegenerationManager:
             "voice": voice,
             "emotion": emotion,
             "expected": expected,
+            "hindi_hinglish_speech": speech_config,
             "max_candidates": max_candidates,
             "seed_start": seed_start,
             "source_story_sha256": sha256(story_path),
@@ -224,7 +258,8 @@ class DialogueRegenerationManager:
                         command,
                         cwd=str(ROOT),
                         check=True,
-                        timeout=600
+                        timeout=600,
+                        env=worker_environment.copy()
                     )
 
                     worker_report = read_json(
@@ -250,6 +285,33 @@ class DialogueRegenerationManager:
                             raise ValueError(
                                 f"Generated {key} mismatch"
                             )
+
+                    if speech_config["enabled"]:
+
+                        from mixed_language_speech_delivery_engine import (
+                            MixedLanguageSpeechDeliveryEngine
+                        )
+
+                        preparation = (
+                            MixedLanguageSpeechDeliveryEngine.prepare(
+                                expected,
+                                language="hi",
+                                backend="indic-parler"
+                            )
+                        )
+
+                        if generated.get("speech_text") != preparation["speech_text"]:
+                            raise ValueError(
+                                "Regenerated speech preparation mismatch"
+                            )
+
+                        record["speech_text"] = generated["speech_text"]
+
+                    elif "speech_preparation" in generated:
+
+                        raise ValueError(
+                            "Unexpected speech preparation"
+                        )
 
                     audio = (
                         candidate

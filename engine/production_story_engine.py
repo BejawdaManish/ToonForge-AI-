@@ -161,8 +161,36 @@ def validate_story(story, language):
         if language == "hi":
 
             if not re.search(r"[\u0900-\u097F]", text):
-                raise ValueError(
-                    "Hindi dialogue must use Devanagari"
+
+                import os
+
+                if os.getenv(
+                    "TOONFORGE_HINDI_HINGLISH_SPEECH", "0"
+                ) != "1":
+
+                    raise ValueError(
+                        "Hindi dialogue must use Devanagari"
+                    )
+
+                from hinglish_language_detection_engine import (
+                    HinglishLanguageDetectionEngine
+                )
+
+                detection = (
+                    HinglishLanguageDetectionEngine.detect(text)
+                )
+
+                if detection["language"] not in (
+                    "roman_hindi",
+                    "roman_hinglish"
+                ):
+
+                    raise ValueError(
+                        "Expected Hindi or recognized Hinglish dialogue"
+                    )
+
+                format_subtitle(
+                    resolve_subtitle_text(line, language)
                 )
 
         elif language == "en":

@@ -311,6 +311,23 @@ def generate_production_audio(config):
         manifest["contextual_voice"]["enabled"]
     )
 
+    manifest["hindi_hinglish_speech"] = {
+        "enabled": (
+            config.language == "hi"
+            and os.getenv(
+                "TOONFORGE_HINDI_HINGLISH_SPEECH", "0"
+            ) == "1"
+        ),
+        "profile_version": 1,
+        "language": config.language,
+        "backend": actual_backend
+    }
+
+    print(
+        "HINDI HINGLISH SPEECH ENABLED:",
+        manifest["hindi_hinglish_speech"]["enabled"]
+    )
+
     manifest["audio_enhancements"] = config.expressive
     manifest["requested_voice_backend"] = requested_backend
     manifest["voice_backend"] = actual_backend

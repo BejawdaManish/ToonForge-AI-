@@ -279,8 +279,47 @@ def process_line(index, line, folder, ffmpeg, speech_folder=None, enhance=False)
     cuefile = folder / f"line_{index}.json"
 
     if speech_folder is None:
+
+        import os
+
+        speech_text = text
+
+        if (
+            LANGUAGE == "hi"
+            and os.getenv(
+                "TOONFORGE_HINDI_HINGLISH_SPEECH", "0"
+            ) == "1"
+        ):
+
+            from mixed_language_speech_delivery_engine import (
+                MixedLanguageSpeechDeliveryEngine
+            )
+
+            preparation = (
+                MixedLanguageSpeechDeliveryEngine.prepare(
+                    text,
+                    language="hi",
+                    backend="piper"
+                )
+            )
+
+            speech_text = preparation["speech_text"]
+
+            print(
+                "HINDI HINGLISH PREPARATION:",
+                preparation["modified"],
+                "| REVIEW:",
+                preparation["review_required"]
+            )
+
+            if preparation["review_required"]:
+                print(
+                    "UNRESOLVED WORDS:",
+                    preparation["unresolved_words"]
+                )
+
         generate_speech(
-            text,
+            speech_text,
             speaker,
             raw,
             emotion=line.get("emotion", "neutral"),

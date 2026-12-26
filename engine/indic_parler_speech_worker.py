@@ -1,4 +1,5 @@
 import argparse
+import os
 import json
 import time
 import wave
@@ -123,6 +124,46 @@ def generate(
 
         speaker = line["speaker"]
         text = line["text"]
+
+        speech_text = text
+
+        speech_preparation_enabled = (
+            os.getenv(
+                "TOONFORGE_HINDI_HINGLISH_SPEECH", "0"
+            ) == "1"
+        )
+
+        preparation = None
+
+        if speech_preparation_enabled:
+
+            from mixed_language_speech_delivery_engine import (
+                MixedLanguageSpeechDeliveryEngine
+            )
+
+            preparation = (
+                MixedLanguageSpeechDeliveryEngine.prepare(
+                    text,
+                    language="hi",
+                    backend="indic-parler"
+                )
+            )
+
+            speech_text = preparation["speech_text"]
+
+            print(
+                "HINDI HINGLISH PREPARATION:",
+                preparation["modified"],
+                "| REVIEW:",
+                preparation["review_required"]
+            )
+
+            if preparation["review_required"]:
+
+                print(
+                    "UNRESOLVED WORDS:",
+                    preparation["unresolved_words"]
+                )
         emotion = line["emotion"]
 
         voice = voices[speaker]
@@ -171,7 +212,7 @@ def generate(
         ).to("cuda")
 
         prompt = tokenizer(
-            text,
+            speech_text,
             return_tensors="pt"
         ).to("cuda")
 
@@ -228,7 +269,7 @@ def generate(
 
             minimum = max(
                 0.8,
-                len(text.split()) * 0.16
+                len(speech_text.split()) * 0.16
             )
 
             if not (
@@ -275,6 +316,14 @@ def generate(
             "speaker": speaker,
             "voice": voice,
             "text": text,
+            **(
+                {
+                    "speech_text": speech_text,
+                    "speech_preparation": preparation
+                }
+                if preparation is not None
+                else {}
+            ),
             "emotion": emotion,
             "audio": destination.name,
             "duration": duration,
