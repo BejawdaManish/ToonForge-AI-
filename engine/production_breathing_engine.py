@@ -1,4 +1,4 @@
-﻿import bpy
+import bpy
 import math
 import hashlib
 
@@ -49,7 +49,8 @@ def animate_production_breathing(
     scene,
     actors,
     manifest,
-    timeline
+    timeline,
+    dynamic_breathing=None
 ):
 
     if scene.get("production_breathing"):
@@ -222,10 +223,35 @@ def animate_production_breathing(
                 fallback_emotions.add(str(emotion))
                 emotion = "neutral"
 
+            intensity = 1.0
+
+            if dynamic_breathing is not None:
+
+                values = dynamic_breathing.get(aid)
+
+                if values is not None:
+
+                    if len(values) != total:
+                        raise RuntimeError(
+                            "Dynamic breathing frame mismatch"
+                        )
+
+                    intensity = values[frame - 1]
+
+                    if not math.isfinite(intensity):
+                        raise ValueError(
+                            "Invalid dynamic breathing intensity"
+                        )
+
+                    intensity = max(
+                        0.0, min(1.0, intensity)
+                    )
+
             result = engines[aid].evaluate(
                 dt=dt,
                 role=role,
-                emotion=emotion
+                emotion=emotion,
+                intensity=intensity
             )
 
             applied = deformation[aid].apply(

@@ -1,4 +1,9 @@
 import math
+import os
+
+from natural_gesture_motion_engine import NaturalGestureMotionEngine
+from wrist_expression_engine import WristExpressionEngine
+from unified_gesture_expression_engine import UnifiedGestureExpressionEngine
 
 from emotional_gesture_clock import EmotionalGestureClock
 
@@ -181,8 +186,104 @@ class UnifiedPersonalityBodyLanguageEngine:
         )
 
 
+        natural_expression = None
+        natural_motion = None
+
+        if (
+            os.getenv("TOONFORGE_NATURAL_GESTURES") == "1"
+            and self.profile.enabled("gestures")
+        ):
+
+            natural_expression = (
+                UnifiedGestureExpressionEngine.evaluate(
+                    self.profile.type,
+                    emotion_profile=emotion_profile,
+                    strength=0.5
+                )
+            )
+
+            natural_motion = NaturalGestureMotionEngine.evaluate(
+                active_time,
+                duration
+            )
+
+            gesture_name = mapping["selected_gesture"]
+
+            shoulder, elbow, wrist, frequency, amplitude = (
+                self.gestures.library.GESTURES[gesture_name]
+            )
+
+            targets = {
+                "shoulder": shoulder,
+                "elbow": elbow,
+                "wrist": wrist
+            }
+
+            for side in ("Left", "Right"):
+
+                sign = -1.0 if side == "Left" else 1.0
+
+                wrist_offset = WristExpressionEngine.evaluate(
+                    gesture_name,
+                    natural_motion["progress"],
+                    strength=min(
+                        1.0,
+                        mapping["strength"]
+                        * natural_expression["wrist_expression"]
+                    ),
+                    side=side
+                )
+
+                for joint in ("shoulder", "elbow", "wrist"):
+
+                    key = f"{side}_{joint}"
+
+                    if gesture_name in ("wave", "goodbye_wave"):
+                        base = offsets[key]
+                    else:
+                        x, y, z = targets[joint]
+
+                        base = tuple(
+                            math.radians(value)
+                            * mapping["strength"]
+                            for value in (x, y * sign, z * sign)
+                        )
+
+                    weight = natural_motion[f"{joint}_weight"]
+
+                    # Existing emotional intensity is applied later.
+                    # Avoid applying it twice.
+                    emotional_gain = (
+                        math.sqrt(emotion_profile["gesture_intensity"])
+                        if emotion_profile is not None
+                        else 1.0
+                    )
+
+                    gain = (
+                        natural_expression["amplitude"]
+                        / emotional_gain
+                    )
+
+                    rotation = tuple(
+                        value * weight * gain
+                        for value in base
+                    )
+
+                    if joint == "wrist":
+
+                        rotation = tuple(
+                            a + b
+                            for a, b in zip(rotation, wrist_offset)
+                        )
+
+                    limit = self.gestures.library.LIMITS[joint]
+
+                    offsets[key] = tuple(
+                        max(-limit, min(limit, value))
+                        for value in rotation
+                    )
+
         # Expressive forward speaking gestures.
-        import os
 
         if (
             os.getenv("TOONFORGE_EXPRESSIVE") == "1"
@@ -347,6 +448,8 @@ class UnifiedPersonalityBodyLanguageEngine:
                 if emotional_enabled
                 else posture["rotation"]
             ),
+            "natural_motion": natural_motion,
+            "natural_expression": natural_expression,
             "arm_weights": style["weights"]
         }
 

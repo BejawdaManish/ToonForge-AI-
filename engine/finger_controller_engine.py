@@ -1,6 +1,10 @@
 import bpy
 import math
 
+from natural_hand_posture_engine import NaturalHandPostureEngine
+
+from finger_coordination_engine import FingerCoordinationEngine
+
 from mathutils import Vector
 
 
@@ -219,7 +223,10 @@ class FingerControllerEngine:
         strength=1.0,
         frame=None,
         fps=30,
-        hand_openness=1.0
+        hand_openness=1.0,
+        gesture_progress=None,
+        finger_expression=1.0,
+        personality=None
     ):
 
         if not math.isfinite(strength):
@@ -243,12 +250,31 @@ class FingerControllerEngine:
         )
 
         baseline = self.POSES["relaxed"]
-        target = self.POSES[pose]
+
+        if personality is not None:
+
+            baseline = NaturalHandPostureEngine.evaluate(
+                personality,
+                baseline
+            )
+
+        target = (
+            baseline
+            if pose == "relaxed"
+            else self.POSES[pose]
+        )
 
         if not hasattr(self, "_gesture_angles"):
             self._gesture_angles = {}
 
-        alpha = 1.0 - math.exp(-12.0 / fps)
+        response_speed = (
+            18.0 if pose in ("pointing", "fist")
+            else 12.0
+        )
+
+        alpha = 1.0 - math.exp(
+            -response_speed / fps
+        )
 
         self.reset()
 
@@ -258,11 +284,37 @@ class FingerControllerEngine:
 
                 key = (finger, index)
 
+                finger_strength = strength
+
+                if gesture_progress is not None:
+
+                    coordination = (
+                        FingerCoordinationEngine.evaluate(
+                            finger,
+                            gesture_progress,
+                            strength=1.0,
+                            pose=pose
+                        )
+                    )
+
+                    expressive_strength = max(
+                        0.0,
+                        min(
+                            1.0,
+                            strength * finger_expression
+                        )
+                    )
+
+                    finger_strength = min(
+                        expressive_strength,
+                        coordination
+                    )
+
                 desired = (
                     baseline[finger][index]
-                    * (1.0 - strength)
+                    * (1.0 - finger_strength)
                     + target[finger][index]
-                    * strength
+                    * finger_strength
                 )
 
                 # Preserve explicit pointing and fist gestures.

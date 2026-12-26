@@ -90,9 +90,11 @@ class EmotionMovementTransitionEngine:
 
         value = max(0.0, min(1.0, value))
 
-        return value ** 3 * (
+        weight = value ** 3 * (
             10.0 - 15.0 * value + 6.0 * value ** 2
         )
+
+        return max(0.0, min(1.0, weight))
 
     def set_target(self, emotion, strength=1.0):
 
@@ -137,11 +139,17 @@ class EmotionMovementTransitionEngine:
 
             self.current = {
                 key: (
-                    self.start[key]
-                    + (
-                        self.target[key]
-                        - self.start[key]
-                    ) * weight
+                    max(
+                        min(self.start[key], self.target[key]),
+                        min(
+                            max(self.start[key], self.target[key]),
+                            self.start[key]
+                            + (
+                                self.target[key]
+                                - self.start[key]
+                            ) * weight
+                        )
+                    )
                 )
                 for key in self.CHANNELS
             }

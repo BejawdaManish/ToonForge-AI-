@@ -291,6 +291,10 @@ class ProductionTurningEngine:
 
         return target
 
+    def initial_foot_target(self, side):
+
+        return self.ankle_rest[side].copy()
+
     def sole_clearance(self, side):
 
         sole = self.actor["objects"][
@@ -332,9 +336,13 @@ class ProductionTurningEngine:
         )
 
         targets = {
-            side: self.foot_target(
-                side,
-                body["feet"][side]
+            side: (
+                self.initial_foot_target(side)
+                if elapsed == 0.0
+                else self.foot_target(
+                    side,
+                    body["feet"][side]
+                )
             )
             for side in self.SIDES
         }

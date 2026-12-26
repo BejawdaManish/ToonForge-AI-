@@ -365,7 +365,10 @@ def build_production_animation(
             scene,
             actors,
             manifest,
-            timeline
+            timeline,
+            dynamic_breathing=report.get(
+                "weight_shift", {}
+            ).get("dynamic_breathing")
         )
 
         require(

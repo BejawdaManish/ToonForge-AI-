@@ -1,4 +1,4 @@
-﻿import bpy
+import bpy
 import math
 
 from natural_weight_shift_engine import (
@@ -140,24 +140,43 @@ class FullBodyWeightShiftEngine:
         role="idle",
         intensity=1.0,
         motion_speed=1.0,
-        base_rotation=None
+        base_rotation=None,
+        dynamic_target=None
     ):
 
-        target = self.evaluate(
-            dt,
-            role,
-            intensity,
-            motion_speed
-        )
+        if dynamic_target is None:
+
+            target = self.evaluate(
+                dt,
+                role,
+                intensity,
+                motion_speed
+            )
+
+        else:
+
+            target = {
+                **WeightShiftEngine.from_bias(
+                    dynamic_target["bias"]
+                ),
+                **dynamic_target
+            }
 
         bias = target["bias"]
 
         if base_rotation is None:
             base_rotation = self.base_rotation
 
+        knee_strength = (
+            dynamic_target["knee_strength"]
+            if dynamic_target is not None
+            else 0.65
+        )
+
         legs = self.leg_engine.apply(
             bias,
-            dt
+            dt,
+            strength=knee_strength
         )
 
         torso = self.torso_engine.apply(

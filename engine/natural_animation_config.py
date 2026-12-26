@@ -1,0 +1,81 @@
+﻿import os
+
+from emotional_animation_config import EmotionalAnimationConfig
+
+
+class NaturalAnimationConfig:
+
+    MASTER = "TOONFORGE_NATURAL_ANIMATION"
+
+    FEATURES = (
+        "TOONFORGE_ADVANCED_BODY",
+        "TOONFORGE_EMOTIONAL_ANIMATION",
+        "TOONFORGE_NATURAL_ARM_RELAXATION",
+        "TOONFORGE_GEOMETRY_ARM_RELAXATION",
+        "TOONFORGE_NATURAL_GESTURES",
+        "TOONFORGE_NATURAL_HAND_POSTURE",
+        "TOONFORGE_NATURAL_SHOULDERS",
+        "TOONFORGE_DYNAMIC_STANDING",
+        "TOONFORGE_NATURAL_REACTIONS",
+        "TOONFORGE_FULL_BODY_COORDINATION",
+        "TOONFORGE_NATURAL_SWING_FOOT",
+        "TOONFORGE_NATURAL_WALKING_ARMS",
+        "TOONFORGE_NATURAL_WALKING_PELVIS",
+        "TOONFORGE_REFINED_SHOULDERS",
+        "TOONFORGE_REFINED_TRANSITIONS"
+    )
+
+    @classmethod
+    def resolve(cls, environment=None):
+
+        source = (
+            os.environ
+            if environment is None
+            else environment
+        )
+
+        master = EmotionalAnimationConfig.read_flag(
+            source,
+            cls.MASTER,
+            True
+        )
+
+        resolved = {
+            name: EmotionalAnimationConfig.read_flag(
+                source,
+                name,
+                master
+            )
+            for name in cls.FEATURES
+        }
+
+        return {
+            "master_enabled": master,
+            "features": resolved,
+            "enabled_features": sum(resolved.values()),
+            "total_features": len(resolved)
+        }
+
+    @classmethod
+    def production_environment(cls, environment=None):
+
+        result = dict(
+            os.environ
+            if environment is None
+            else environment
+        )
+
+        config = cls.resolve(result)
+
+        result[cls.MASTER] = (
+            "1" if config["master_enabled"] else "0"
+        )
+
+        for name, enabled in config["features"].items():
+
+            result[name] = "1" if enabled else "0"
+
+        EmotionalAnimationConfig(result)
+
+        return result
+

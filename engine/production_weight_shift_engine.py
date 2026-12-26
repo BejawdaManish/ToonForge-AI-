@@ -61,6 +61,19 @@ def animate_production_weight_shift(
     fps = manifest["fps"]
     dt = 1.0 / fps
 
+    dynamic_enabled = (
+        os.getenv("TOONFORGE_DYNAMIC_STANDING", "0") == "1"
+    )
+
+    dynamic_engines = {}
+    dynamic_breathing = {}
+
+    if dynamic_enabled:
+
+        from unified_dynamic_standing_engine import (
+            UnifiedDynamicStandingEngine
+        )
+
     engines = {}
     channels = {}
     protected = {}
@@ -78,6 +91,18 @@ def animate_production_weight_shift(
         engine.phase = index * 1.37
 
         engines[aid] = engine
+
+        if dynamic_enabled:
+
+            dynamic_engines[aid] = (
+                UnifiedDynamicStandingEngine(
+                    engine.personality,
+                    phase_offset=(index * 0.217) % 1.0
+                )
+            )
+
+            dynamic_breathing[aid] = []
+
 
         pelvis = actor["rig"]["pelvis"]
         torso = actor["rig"]["torso"]
@@ -104,6 +129,8 @@ def animate_production_weight_shift(
             if obj not in modified
         ]
 
+    maximum_foot_displacement_ratio = 0.05
+
     report = {
         "actors": len(actors),
         "frames": total,
@@ -116,6 +143,7 @@ def animate_production_weight_shift(
         "dynamic_emotional_weight_frames": 0,
         "accepted_frames": 0,
         "rejected_frames": 0,
+        "foot_displacement_rejections": 0,
         "stable_frames": 0,
         "double_contact_frames": 0,
         "changed_frames": 0,
@@ -245,6 +273,7 @@ def animate_production_weight_shift(
             bpy.context.view_layer.update()
 
             intensity = 0.5
+            posture_profile = None
 
             if emotional_engine is not None:
 
@@ -253,9 +282,13 @@ def animate_production_weight_shift(
                     t
                 )
 
-                multiplier = emotional_state[
+                posture_profile = emotional_state[
                     "emotion_posture_profile"
-                ]["weight_shift_multiplier"]
+                ]
+
+                multiplier = posture_profile[
+                    "weight_shift_multiplier"
+                ]
 
                 intensity *= multiplier
 
@@ -265,11 +298,25 @@ def animate_production_weight_shift(
 
                     report["dynamic_emotional_weight_frames"] += 1
 
+            dynamic_target = None
+
+            if dynamic_enabled:
+
+                dynamic_target = (
+                    dynamic_engines[aid].evaluate(
+                        dt=dt,
+                        role=role,
+                        strength=0.5,
+                        emotion_profile=posture_profile
+                    )
+                )
+
             result = engine.apply(
                 dt=dt,
                 role=role,
                 intensity=intensity,
-                base_rotation=original["channels"][1]
+                base_rotation=original["channels"][1],
+                dynamic_target=dynamic_target
             )
 
             accepted = (
@@ -277,6 +324,49 @@ def animate_production_weight_shift(
                 and result["stable"]
                 and result["contact_count"] == 2
             )
+
+            if dynamic_enabled and accepted:
+
+                bpy.context.view_layer.update()
+
+                foot_separation = (
+                    original["feet"][1]
+                    - original["feet"][0]
+                ).length
+
+                displacement_limit = max(
+                    1e-5,
+                    foot_separation
+                    * maximum_foot_displacement_ratio
+                )
+
+                candidate_displacement = max(
+                    (
+                        actor["objects"][
+                            f"{side}_Advanced_Sole"
+                        ].matrix_world.translation
+                        - position
+                    ).length
+                    for side, position in zip(
+                        ("Left", "Right"),
+                        original["feet"]
+                    )
+                )
+
+                if candidate_displacement > displacement_limit:
+
+                    accepted = False
+
+                    report[
+                        "foot_displacement_rejections"
+                    ] += 1
+
+            if dynamic_enabled:
+
+                dynamic_breathing[aid].append(
+                    dynamic_target["breathing_intensity"]
+                    if accepted else 1.0
+                )
 
             if not accepted:
 
@@ -490,5 +580,21 @@ def animate_production_weight_shift(
 
     for key, value in report.items():
         print(key.upper() + ":", value)
+
+    report["dynamic_standing"] = dynamic_enabled
+
+    if dynamic_enabled:
+
+        report["dynamic_standing_frames"] = sum(
+            len(values)
+            for values in dynamic_breathing.values()
+        )
+
+        report["dynamic_breathing"] = dynamic_breathing
+
+        print(
+            "DYNAMIC STANDING FRAMES:",
+            report["dynamic_standing_frames"]
+        )
 
     return report

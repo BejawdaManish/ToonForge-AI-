@@ -291,7 +291,7 @@ def animate_production_movement(
 
         schedule = coordinator.scheduler.schedules[aid]
 
-        for segment in schedule:
+        for segment_index, segment in enumerate(schedule):
 
             mode = segment["mode"]
             start = segment["start_frame"]
@@ -302,6 +302,46 @@ def animate_production_movement(
             root_start = root.matrix_world.translation.copy()
 
             engine = None
+            standing_engine = None
+
+            previous_mode = (
+                schedule[segment_index - 1]["mode"]
+                if segment_index > 0
+                else None
+            )
+
+            next_mode = (
+                schedule[segment_index + 1]["mode"]
+                if segment_index + 1 < len(schedule)
+                else None
+            )
+
+            if mode == "stand":
+
+                import os
+
+                if os.getenv(
+                    "TOONFORGE_FULL_BODY_COORDINATION", "0"
+                ) == "1":
+
+                    from physical_standing_coordination_engine import (
+                        PhysicalStandingCoordinationEngine
+                    )
+
+                    from personality_standing_engine import (
+                        resolve_standing_profile
+                    )
+
+                    profile = resolve_standing_profile(
+                        actor["character_id"]
+                    )
+
+                    standing_engine = (
+                        PhysicalStandingCoordinationEngine(
+                            actor,
+                            profile["personality"]
+                        )
+                    )
 
             if mode == "walk":
 
@@ -436,6 +476,80 @@ def animate_production_movement(
                     restore(controllers, baseline)
 
                     result = None
+
+                    if standing_engine is not None:
+
+                        dialogue_state = speaker_engine.evaluate_actor(
+                            aid,
+                            (frame - 1) / fps
+                        )
+
+                        posture_profile = None
+
+                        from emotional_animation_config import (
+                            EmotionalAnimationConfig
+                        )
+
+                        if EmotionalAnimationConfig().enabled("posture"):
+
+                            if coordinator.emotion_cache is None:
+
+                                from emotion_movement_frame_cache import (
+                                    EmotionMovementFrameCache
+                                )
+
+                                coordinator.emotion_cache = (
+                                    EmotionMovementFrameCache(
+                                        actors,
+                                        timeline,
+                                        manifest
+                                    )
+                                )
+
+                            emotional_state = coordinator.evaluate_emotion(
+                                aid,
+                                frame
+                            )
+
+                            posture_profile = emotional_state[
+                                "emotion_posture_profile"
+                            ]
+
+                        standing_result = standing_engine.apply(
+                            elapsed=elapsed,
+                            duration=(end - start) / fps,
+                            dt=1.0 / fps,
+                            previous_mode=previous_mode,
+                            next_mode=next_mode,
+                            role=dialogue_state["role"],
+                            emotion_profile=posture_profile
+                        )
+
+                        report["physical_standing_frames"] = (
+                            report.get(
+                                "physical_standing_frames", 0
+                            ) + 1
+                        )
+
+                        report["active_physical_standing_frames"] = (
+                            report.get(
+                                "active_physical_standing_frames", 0
+                            ) + int(standing_result["active"])
+                        )
+
+                        report["maximum_standing_target_error"] = max(
+                            report.get(
+                                "maximum_standing_target_error", 0.0
+                            ),
+                            standing_result["maximum_target_error"]
+                        )
+
+                        report["maximum_standing_pelvis_displacement"] = max(
+                            report.get(
+                                "maximum_standing_pelvis_displacement", 0.0
+                            ),
+                            standing_result["pelvis_displacement"]
+                        )
 
                 if result is not None:
 

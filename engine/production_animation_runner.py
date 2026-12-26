@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "engine"))
 import dialogue_sync_engine
 
 from production_config import ProductionConfig
+from natural_animation_config import NaturalAnimationConfig
 from production_story_engine import validate_story
 
 from production_animation_engine import (
@@ -133,6 +134,25 @@ def run_production_animation(config):
 
     # Stage 3: Configure Blender
 
+    animation_environment = (
+        NaturalAnimationConfig.production_environment()
+    )
+
+    animation_config = NaturalAnimationConfig.resolve(
+        animation_environment
+    )
+
+    os.environ.update(animation_environment)
+
+    print("NATURAL ANIMATION CONFIGURATION")
+    print("MASTER ENABLED:", animation_config["master_enabled"])
+    print("ENABLED FEATURES:", animation_config["enabled_features"])
+    print("TOTAL FEATURES:", animation_config["total_features"])
+
+    for name, enabled in animation_config["features"].items():
+
+        print(name, ":", enabled)
+
     os.environ["TOONFORGE_EXPRESSIVE"] = (
         "1" if config.expressive else "0"
     )
@@ -201,6 +221,8 @@ def run_production_animation(config):
     summary["execution_time"] = round(
         time.perf_counter() - started, 3
     )
+
+    report["natural_animation"] = animation_config
 
     report["episode"] = config.episode_id
     report["title"] = story["title"]

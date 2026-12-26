@@ -1,6 +1,10 @@
 import math
 
-from mathutils import Vector
+import os
+
+from mathutils import Vector, Matrix
+
+from natural_swing_foot_engine import NaturalSwingFootEngine
 
 from heading_aware_walking_engine import HeadingAwareWalkingEngine
 from walking_transition_engine import WalkingTransitionEngine
@@ -179,6 +183,48 @@ class ContactPreservingWalkingEngine(HeadingAwareWalkingEngine):
 
             target.translation.z += lifts[side]
 
+            if (
+                os.getenv(
+                    "TOONFORGE_NATURAL_SWING_FOOT", "0"
+                ) == "1"
+                and side == active["side"]
+                and lifts[side] > 1e-10
+                and progress < 1.0
+            ):
+
+                swing = NaturalSwingFootEngine.evaluate(
+                    local
+                )
+
+                pitch = Matrix.Rotation(
+                    swing["pitch_radians"],
+                    3,
+                    "X"
+                )
+
+                world_pitch = (
+                    self.heading_rotation
+                    @ pitch
+                    @ self.inverse_heading
+                ).to_4x4()
+
+                translation = target.translation.copy()
+
+                target = world_pitch @ target
+
+                target.translation = translation
+
+                lowest = min(
+                    (target @ point).z
+                    for point in self.sole_points[side]
+                )
+
+                target.translation.z += (
+                    self.ground_height
+                    + lifts[side]
+                    - lowest
+                )
+
             targets[side] = target
 
             foot = data["walking"]["feet"][side]
@@ -193,19 +239,72 @@ class ContactPreservingWalkingEngine(HeadingAwareWalkingEngine):
 
             foot["planted"] = lifts[side] <= 1e-10
 
+        walking = data["walking"]
+
+        walking["planted_feet"] = [
+            side for side in self.SIDES
+            if walking["feet"][side]["planted"]
+        ]
+
+        walking["swinging_feet"] = [
+            side for side in self.SIDES
+            if not walking["feet"][side]["planted"]
+        ]
+
+        walking["double_support"] = (
+            len(walking["planted_feet"]) == 2
+        )
+
+        walking["single_support"] = (
+            len(walking["planted_feet"]) == 1
+        )
+
         data["targets"] = targets
 
-        body = data["body"]
+        if os.getenv(
+            "TOONFORGE_NATURAL_WALKING_PELVIS", "0"
+        ) == "1":
 
-        body["translation"] = tuple(
-            value * weight
-            for value in body["translation"]
-        )
+            physical_phase = (phase / 2.0) % 1.0
 
-        body["rotation"] = tuple(
-            value * weight
-            for value in body["rotation"]
-        )
+            physical_input = {
+                "feet": {
+                    "Left": {
+                        "phase": physical_phase,
+                        "planted": lifts["Left"] <= 1e-10
+                    },
+                    "Right": {
+                        "phase": (physical_phase + 0.5) % 1.0,
+                        "planted": lifts["Right"] <= 1e-10
+                    }
+                }
+            }
+
+            body = self.walking_pelvis.evaluate(
+                physical_input,
+                intensity=weight
+            )
+
+            body["translation"] = tuple(
+                self.heading_rotation
+                @ Vector(body["translation"])
+            )
+
+            data["body"] = body
+
+        else:
+
+            body = data["body"]
+
+            body["translation"] = tuple(
+                value * weight
+                for value in body["translation"]
+            )
+
+            body["rotation"] = tuple(
+                value * weight
+                for value in body["rotation"]
+            )
 
         # Synchronize arm movement with the actual
         # contact-preserving foot placement cycle.

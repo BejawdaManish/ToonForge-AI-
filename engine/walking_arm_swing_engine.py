@@ -1,4 +1,5 @@
-﻿import math
+import math
+import os
 
 from personality_standing_engine import (
     resolve_standing_profile
@@ -60,6 +61,16 @@ class WalkingArmSwingEngine:
             cycle - math.pi * 0.1
         )
 
+        natural_motion = (
+            os.getenv(
+                "TOONFORGE_NATURAL_WALKING_ARMS", "0"
+            ) == "1"
+        )
+
+        shoulder_gain = 0.85 if natural_motion else 1.0
+        elbow_gain = 0.65 if natural_motion else 1.0
+        torso_gain = 0.80 if natural_motion else 1.0
+
         arms = {}
 
         for side in ("Left", "Right"):
@@ -72,13 +83,19 @@ class WalkingArmSwingEngine:
 
             shoulder = (
                 self.shoulder_amplitude
+                * shoulder_gain
                 * direction
                 * intensity
             )
 
             elbow = (
                 self.elbow_amplitude
-                * (0.65 + 0.35 * direction)
+                * elbow_gain
+                * (
+                    (0.45 + 0.25 * direction)
+                    if natural_motion
+                    else (0.65 + 0.35 * direction)
+                )
                 * intensity
             )
 
@@ -94,6 +111,7 @@ class WalkingArmSwingEngine:
 
         torso_twist = (
             -self.torso_amplitude
+            * torso_gain
             * math.cos(cycle)
             * intensity
         )

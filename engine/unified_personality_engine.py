@@ -233,6 +233,32 @@ def animate_personality(
         timeline
     )
 
+    natural_reactions = None
+    natural_reaction_frames = 0
+    natural_nod_frames = 0
+
+    if (
+        os.getenv("TOONFORGE_NATURAL_REACTIONS", "0") == "1"
+        and body_engine is not None
+    ):
+
+        from production_natural_reaction_engine import (
+            ProductionNaturalReactionEngine
+        )
+
+        natural_reactions = ProductionNaturalReactionEngine(
+            profile,
+            speaker,
+            story,
+            timeline,
+            emotional_enabled=(
+                os.getenv(
+                    "TOONFORGE_EMOTIONAL_REACTIONS",
+                    os.getenv("TOONFORGE_EMOTIONAL_ANIMATION", "0")
+                ) == "1"
+            )
+        )
+
     head = rig["head"]
     root = rig["root"]
 
@@ -255,6 +281,45 @@ def animate_personality(
             rig,
             actor["character_id"]
         )
+
+    arm_relaxation = None
+
+    relaxation_enabled = (
+        os.environ.get("TOONFORGE_NATURAL_ARM_RELAXATION", "0") == "1"
+    )
+
+    if (
+        relaxation_enabled
+        and body_engine is not None
+        and standing_engine is not None
+    ):
+
+        from natural_arm_relaxation_engine import (
+            NaturalArmRelaxationEngine
+        )
+
+        arm_relaxation = NaturalArmRelaxationEngine(
+            rig,
+            actor["character_id"]
+        )
+
+    natural_shoulders_enabled = (
+        os.environ.get("TOONFORGE_NATURAL_SHOULDERS", "0") == "1"
+        and body_engine is not None
+        and standing_engine is not None
+    )
+
+    if natural_shoulders_enabled:
+
+        from emotional_shoulder_motion_engine import (
+            EmotionalShoulderMotionEngine
+        )
+
+        from shoulder_torso_coordination_engine import (
+            ShoulderTorsoCoordinationEngine
+        )
+
+        shoulder_overlay_frames = 0
 
     # Keep legacy gesture controllers unchanged.
     smoothing_controls = list(controls)
@@ -342,6 +407,12 @@ def animate_personality(
         t = (frame - 1) / fps
 
         state = reactions.evaluate(t)
+
+        natural_reaction = (
+            natural_reactions.evaluate(t)
+            if natural_reactions is not None
+            else None
+        )
 
         role = state["role"]
         motion = state["motion"]
@@ -472,6 +543,45 @@ def animate_personality(
                     **settings
                 )
 
+            if (
+                natural_reactions is not None
+                and body_state["role"] == "listener"
+            ):
+
+                rig["torso"].rotation_euler = (
+                    natural_reaction["torso_rotation"]
+                )
+
+            if arm_relaxation is not None:
+
+                relaxation_role = body_state["role"]
+
+                if relaxation_role == "idle":
+
+                    relaxation_envelope = 0.0
+
+                    relaxation_weights = {
+                        "Left": 0.0,
+                        "Right": 0.0
+                    }
+
+                else:
+
+                    relaxation_envelope = (
+                        body_result["envelope"]
+                        if profile.enabled("gestures")
+                        else 0.0
+                    )
+
+                    relaxation_weights = body_result["arm_weights"]
+
+                arm_relaxation.apply_conversation(
+                    role=relaxation_role,
+                    envelope=relaxation_envelope,
+                    arm_weights=relaxation_weights,
+                    emotion_profile=emotional_profile
+                )
+
             if actor is not None:
 
                 for side, finger_rig in actor.get(
@@ -482,10 +592,32 @@ def animate_personality(
 
                         gesture_name = "idle"
                         finger_strength = 0.0
+                        gesture_progress = None
+                        finger_expression = 1.0
 
                     else:
 
                         gesture_name = body_result["gesture"]
+
+                        natural_motion = body_result.get(
+                            "natural_motion"
+                        )
+
+                        natural_expression = body_result.get(
+                            "natural_expression"
+                        )
+
+                        gesture_progress = (
+                            natural_motion["progress"]
+                            if natural_motion is not None
+                            else None
+                        )
+
+                        finger_expression = (
+                            natural_expression["finger_expression"]
+                            if natural_expression is not None
+                            else 1.0
+                        )
 
                         finger_strength = (
                             body_result["envelope"]
@@ -502,6 +634,15 @@ def animate_personality(
                         strength=finger_strength,
                         frame=frame,
                         fps=fps,
+                        gesture_progress=gesture_progress,
+                        finger_expression=finger_expression,
+                        personality=(
+                            profile.type
+                            if os.getenv(
+                                "TOONFORGE_NATURAL_HAND_POSTURE", "0"
+                            ) == "1"
+                            else None
+                        ),
                         hand_openness=(
                             emotional_profile["hand_openness"]
                             if emotional_profile is not None
@@ -545,8 +686,10 @@ def animate_personality(
 
 
         # Advanced standing posture overlay.
+        # Natural arm relaxation owns the arm resting pose
+        # when enabled. Avoid overwriting it with legacy poses.
 
-        if standing_engine is not None:
+        if standing_engine is not None and arm_relaxation is None:
 
             config = standing_engine.evaluate()
 
@@ -621,11 +764,154 @@ def animate_personality(
 
                 shoulder = rig["arms"][side]
 
+                posture_blend = (
+                    0.25
+                    if body_state["role"] == "speaker"
+                    else 1.0
+                )
+
+                if os.getenv(
+                    "TOONFORGE_REFINED_SHOULDERS", "0"
+                ) == "1":
+
+                    activity = 0.0
+
+                    if (
+                        body_state["role"] != "idle"
+                        and profile.enabled("gestures")
+                    ):
+
+                        activity = max(
+                            0.0,
+                            min(
+                                1.0,
+                                body_result["envelope"]
+                                * body_result["arm_weights"][side]
+                            )
+                        )
+
+                    posture_blend *= (
+                        0.75 * (1.0 - activity)
+                    )
+
                 shoulder.rotation_euler = mix(
                     tuple(shoulder.rotation_euler),
                     posture_result[side.lower() + "_shoulder"],
-                    0.25 if body_state["role"] == "speaker" else 1.0
+                    posture_blend
                 )
+
+        # Natural shoulder movement overlay.
+
+        if natural_shoulders_enabled:
+
+            shoulder_role = body_state["role"]
+
+            torso_rotation = tuple(
+                rig["torso"].rotation_euler
+            )
+
+            for side in ("Left", "Right"):
+
+                activity = 0.0
+
+                if (
+                    shoulder_role != "idle"
+                    and profile.enabled("gestures")
+                ):
+
+                    activity = max(
+                        0.0,
+                        min(
+                            1.0,
+                            body_result["envelope"]
+                            * body_result["arm_weights"][side]
+                        )
+                    )
+
+                shoulder = rig["arms"][side]
+
+                shoulder_motion = (
+                    EmotionalShoulderMotionEngine.evaluate(
+                        profile.type,
+                        t,
+                        role=shoulder_role,
+                        strength=1.0,
+                        gesture_activity=0.0,
+                        side=side,
+                        emotion_profile=emotional_profile
+                    )
+                )
+
+                coordinated = (
+                    ShoulderTorsoCoordinationEngine.evaluate(
+                        torso_rotation,
+                        tuple(shoulder.rotation_euler),
+                        shoulder_motion["offset"],
+                        role=shoulder_role,
+                        side=side,
+                        gesture_activity=activity
+                    )
+                )
+
+                shoulder.rotation_euler = (
+                    coordinated["rotation"]
+                )
+
+            shoulder_overlay_frames += 1
+
+        if (
+            natural_reaction is not None
+            and natural_reaction["active"]
+        ):
+
+            for side in ("Left", "Right"):
+
+                shoulder = rig["arms"][side]
+
+                baseline = tuple(
+                    shoulder.rotation_euler
+                )
+
+                offset = natural_reaction[
+                    "shoulder_rotations"
+                ][side]
+
+                activity = 0.0
+
+                if (
+                    body_state["role"] != "idle"
+                    and profile.enabled("gestures")
+                ):
+
+                    activity = max(
+                        0.0,
+                        min(
+                            1.0,
+                            body_result["envelope"]
+                            * body_result["arm_weights"][side]
+                        )
+                    )
+
+                clearance = 1.0 - activity
+
+                clearance = clearance ** 2 * (
+                    3.0 - 2.0 * clearance
+                )
+
+                offset = tuple(
+                    value * clearance * 0.85
+                    for value in offset
+                )
+
+                shoulder.rotation_euler = tuple(
+                    max(
+                        -max(1.4, abs(a)),
+                        min(max(1.4, abs(a)), a + b)
+                    )
+                    for a, b in zip(baseline, offset)
+                )
+
+            natural_reaction_frames += 1
 
         # Collect raw gesture trajectories.
 
@@ -661,7 +947,26 @@ def animate_personality(
             t
         )
 
-        if role != "idle":
+        if (
+            natural_reactions is not None
+            and role != "speaker"
+        ):
+
+            offset = (
+                natural_reaction["head_rotation"]
+                if profile.enabled("head_motion")
+                else (0.0, 0.0, 0.0)
+            )
+
+            head.rotation_euler = tuple(
+                a + b
+                for a, b in zip(idle_head, offset)
+            )
+
+            if any(abs(v) > 1e-8 for v in offset):
+                natural_nod_frames += 1
+
+        elif role != "idle":
 
             target_head = head_motion.apply(
                 motion,
@@ -953,6 +1258,12 @@ def animate_personality(
         "speaker_frames": counts["speaker"],
         "listener_frames": counts["listener"],
         "idle_frames": counts["idle"],
+        "natural_reactions_enabled":
+            natural_reactions is not None,
+        "natural_reaction_frames":
+            natural_reaction_frames,
+        "natural_nod_frames":
+            natural_nod_frames,
         "head_keyframes": head_keyframes,
         "gesture_keyframes": gesture_keyframes,
         "facial_frames": facial_frames,
