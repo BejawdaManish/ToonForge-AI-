@@ -1,4 +1,5 @@
-﻿import math
+import math
+import os
 
 
 class WristExpressionEngine:
@@ -55,6 +56,42 @@ class WristExpressionEngine:
         follow_through = math.sin(
             2.0 * math.pi * progress
         )
+
+        if (
+            os.getenv(
+                "TOONFORGE_NATURAL_WRIST_COORDINATION", "0"
+            ) == "1"
+            and gesture != "pointing"
+        ):
+
+            # Wrist motion follows the main arm movement.
+            delay = 0.04
+
+            wrist_progress = max(
+                0.0,
+                min(
+                    1.0,
+                    (progress - delay) / (1.0 - delay)
+                )
+            )
+
+            envelope = (
+                math.sin(math.pi * wrist_progress) ** 2
+            )
+
+            follow_through = (
+                0.80 * math.sin(
+                    2.0 * math.pi * wrist_progress
+                )
+                + 0.20 * math.sin(
+                    4.0 * math.pi * wrist_progress
+                )
+            )
+
+            # Preserve exact start and end poses.
+            if progress <= 0.0 or progress >= 1.0:
+                envelope = 0.0
+                follow_through = 0.0
 
         gain = envelope * strength
 

@@ -1,5 +1,26 @@
 import bpy
 import math
+import os
+
+from conversational_hand_variation_engine import (
+    ConversationalHandVariationEngine
+)
+
+from emotional_finger_motion_engine import (
+    EmotionalFingerMotionEngine
+)
+
+from personality_hand_motion_engine import (
+    PersonalityHandMotionEngine
+)
+
+from expressive_hand_pose_engine import (
+    ExpressiveHandPoseEngine
+)
+
+from natural_finger_curvature_engine import (
+    NaturalFingerCurvatureEngine
+)
 
 from natural_hand_posture_engine import NaturalHandPostureEngine
 
@@ -226,7 +247,8 @@ class FingerControllerEngine:
         hand_openness=1.0,
         gesture_progress=None,
         finger_expression=1.0,
-        personality=None
+        personality=None,
+        motion_personality=None
     ):
 
         if not math.isfinite(strength):
@@ -243,6 +265,9 @@ class FingerControllerEngine:
             raise ValueError("Invalid hand openness")
 
         strength = max(0.0, min(1.0, strength))
+
+        if motion_personality is None:
+            motion_personality = personality
 
         pose = self.GESTURE_POSES.get(
             gesture,
@@ -264,6 +289,15 @@ class FingerControllerEngine:
             else self.POSES[pose]
         )
 
+        if os.getenv(
+            "TOONFORGE_EXPRESSIVE_HAND_POSES", "0"
+        ) == "1":
+
+            target = ExpressiveHandPoseEngine.resolve(
+                gesture,
+                target
+            )
+
         if not hasattr(self, "_gesture_angles"):
             self._gesture_angles = {}
 
@@ -271,6 +305,21 @@ class FingerControllerEngine:
             18.0 if pose in ("pointing", "fist")
             else 12.0
         )
+
+        if (
+            os.getenv(
+                "TOONFORGE_PERSONALITY_HAND_MOTION", "0"
+            ) == "1"
+            and motion_personality is not None
+        ):
+
+            response_speed = (
+                PersonalityHandMotionEngine.evaluate(
+                    personality=motion_personality,
+                    response_speed=response_speed,
+                    pose=pose
+                )
+            )
 
         alpha = 1.0 - math.exp(
             -response_speed / fps
@@ -320,16 +369,63 @@ class FingerControllerEngine:
                 # Preserve explicit pointing and fist gestures.
                 if pose not in ("pointing", "fist"):
 
-                    desired = max(
-                        0.0,
-                        min(
-                            75.0,
-                            desired * (
-                                1.0
-                                + (1.0 - hand_openness)
-                                * strength
+                    if os.getenv(
+                        "TOONFORGE_EMOTIONAL_FINGER_MOTION", "0"
+                    ) == "1":
+
+                        desired = EmotionalFingerMotionEngine.evaluate(
+                            finger=finger,
+                            joint=index,
+                            angle=desired,
+                            hand_openness=hand_openness,
+                            strength=strength,
+                            pose=pose
+                        )
+
+                    else:
+
+                        desired = max(
+                            0.0,
+                            min(
+                                75.0,
+                                desired * (
+                                    1.0
+                                    + (1.0 - hand_openness)
+                                    * strength
+                                )
                             )
                         )
+
+                if os.getenv(
+                    "TOONFORGE_NATURAL_FINGER_CURVATURE", "0"
+                ) == "1":
+
+                    desired = NaturalFingerCurvatureEngine.evaluate(
+                        finger=finger,
+                        joint=index,
+                        angle=desired,
+                        pose=pose,
+                        strength=1.0
+                    )
+
+                if (
+                    os.getenv(
+                        "TOONFORGE_CONVERSATIONAL_HAND_VARIATION", "0"
+                    ) == "1"
+                    and gesture_progress is not None
+                    and frame is not None
+                ):
+
+                    desired = ConversationalHandVariationEngine.evaluate(
+                        finger=finger,
+                        joint=index,
+                        angle=desired,
+                        gesture=gesture,
+                        progress=gesture_progress,
+                        time=max(0.0, frame / fps),
+                        strength=finger_strength,
+                        personality=motion_personality,
+                        pose=pose
                     )
 
                 previous = self._gesture_angles.get(

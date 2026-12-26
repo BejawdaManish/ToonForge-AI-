@@ -825,6 +825,7 @@ def animate_personality(
                         fps=fps,
                         gesture_progress=gesture_progress,
                         finger_expression=finger_expression,
+                        motion_personality=profile.type,
                         personality=(
                             profile.type
                             if os.getenv(
