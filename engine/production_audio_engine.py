@@ -292,6 +292,25 @@ def generate_production_audio(config):
         manifest["pitch_speed"]["enabled"]
     )
 
+    manifest["contextual_voice"] = {
+        "enabled": (
+            manifest["pitch_speed"]["enabled"]
+            and os.getenv(
+                "TOONFORGE_CONTEXTUAL_VOICE", "0"
+            ) == "1"
+        ),
+        "profile_version": 1,
+        "backend": actual_backend,
+        "intent_recognition": "rule_based",
+        "emotional_history": "speaker_isolated",
+        "emphasis_mode": "dialogue_level"
+    }
+
+    print(
+        "CONTEXTUAL VOICE ENABLED:",
+        manifest["contextual_voice"]["enabled"]
+    )
+
     manifest["audio_enhancements"] = config.expressive
     manifest["requested_voice_backend"] = requested_backend
     manifest["voice_backend"] = actual_backend

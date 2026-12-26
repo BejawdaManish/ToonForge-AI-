@@ -324,6 +324,31 @@ def process_line(index, line, folder, ffmpeg, speech_folder=None, enhance=False)
             )
         )
 
+        contextual_profile = line.get(
+            "_contextual_voice_profile"
+        )
+
+        if (
+            os.getenv(
+                "TOONFORGE_CONTEXTUAL_VOICE", "0"
+            ) == "1"
+            and contextual_profile is not None
+        ):
+
+            profile = contextual_profile
+
+            print(
+                "CONTEXTUAL VOICE:",
+                index + 1,
+                "| INTENT:", profile["intent"],
+                "| EMPHASIS:", profile["emphasis"],
+                "| EMOTIONAL CARRY:", profile["emotional_carry"],
+                "| PITCH:", profile["baseline_semitones"],
+                "->", profile["semitones"],
+                "| TEMPO:", profile["baseline_tempo"],
+                "->", profile["tempo_ratio"]
+            )
+
         pitch_report = PitchSpeedProcessingEngine.process(
             audio,
             profile,
@@ -393,6 +418,43 @@ def generate_audio(dialogue, folder, speech_folder=None, enhance=False):
 
     if not dialogue:
         raise ValueError("No dialogue provided")
+
+    import os
+
+    contextual_enabled = (
+        enhance
+        and speech_folder is None
+        and os.getenv(
+            "TOONFORGE_PITCH_SPEED", "0"
+        ) == "1"
+        and os.getenv(
+            "TOONFORGE_CONTEXTUAL_VOICE", "0"
+        ) == "1"
+    )
+
+    if contextual_enabled:
+
+        from unified_contextual_voice_delivery_engine import (
+            UnifiedContextualVoiceDeliveryEngine
+        )
+
+        dialogue = [
+            {
+                **line,
+                "_contextual_voice_profile": (
+                    UnifiedContextualVoiceDeliveryEngine.evaluate(
+                        dialogue,
+                        index
+                    )
+                )
+            }
+            for index, line in enumerate(dialogue)
+        ]
+
+        print(
+            "CONTEXTUAL VOICE PROFILES PREPARED:",
+            len(dialogue)
+        )
 
     ffmpeg = validate_tools()
 
