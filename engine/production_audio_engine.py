@@ -273,6 +273,25 @@ def generate_production_audio(config):
         manifest["natural_speech_rhythm"]["enabled"]
     )
 
+    manifest["pitch_speed"] = {
+        "enabled": (
+            config.expressive
+            and actual_backend == "piper"
+            and os.getenv(
+                "TOONFORGE_PITCH_SPEED", "0"
+            ) == "1"
+        ),
+        "profile_version": 1,
+        "backend": actual_backend,
+        "processor": "ffmpeg_rubberband",
+        "formant_preservation": True
+    }
+
+    print(
+        "PITCH SPEED ENABLED:",
+        manifest["pitch_speed"]["enabled"]
+    )
+
     manifest["audio_enhancements"] = config.expressive
     manifest["requested_voice_backend"] = requested_backend
     manifest["voice_backend"] = actual_backend

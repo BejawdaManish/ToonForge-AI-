@@ -296,6 +296,57 @@ def process_line(index, line, folder, ffmpeg, speech_folder=None, enhance=False)
 
     normalize_audio(raw, audio, ffmpeg)
 
+    import os
+
+    pitch_speed_enabled = (
+        enhance
+        and speech_folder is None
+        and os.getenv(
+            "TOONFORGE_PITCH_SPEED", "0"
+        ) == "1"
+    )
+
+    if pitch_speed_enabled:
+
+        from unified_pitch_speed_engine import (
+            UnifiedPitchSpeedEngine
+        )
+
+        from pitch_speed_processing_engine import (
+            PitchSpeedProcessingEngine
+        )
+
+        profile = UnifiedPitchSpeedEngine.evaluate(
+            text=text,
+            emotion=line.get("emotion", "neutral"),
+            personality=line.get(
+                "voice_personality", "neutral"
+            )
+        )
+
+        pitch_report = PitchSpeedProcessingEngine.process(
+            audio,
+            profile,
+            ffmpeg=ffmpeg
+        )
+
+        print(
+            "PITCH SPEED PROCESSING:",
+            index + 1,
+            "| EMOTION:", profile["emotion"],
+            "| PERSONALITY:", profile["personality"],
+            "| SEMITONES:", profile["semitones"],
+            "| TEMPO:", profile["tempo_ratio"],
+            "| PROCESSED:", pitch_report["processed"]
+        )
+
+        print(
+            "SPEECH DURATION:",
+            round(pitch_report["before"]["duration"], 3),
+            "->",
+            round(pitch_report["after"]["duration"], 3)
+        )
+
     if enhance:
         from audio_enhancement_engine import balance_audio
         enhancement = balance_audio(audio)
