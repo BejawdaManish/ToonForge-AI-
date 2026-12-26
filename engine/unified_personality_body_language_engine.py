@@ -202,8 +202,28 @@ class UnifiedPersonalityBodyLanguageEngine:
                 )
             )
 
+            natural_sample_time = active_time
+
+            if os.getenv(
+                "TOONFORGE_NATURAL_ANIMATION_TIMING", "0"
+            ) == "1":
+
+                from natural_animation_timing_engine import (
+                    NaturalAnimationTimingEngine
+                )
+
+                timing = NaturalAnimationTimingEngine.evaluate(
+                    active_time,
+                    duration,
+                    self.profile.type,
+                    role=role,
+                    strength=strength
+                )
+
+                natural_sample_time = timing["adjusted_time"]
+
             natural_motion = NaturalGestureMotionEngine.evaluate(
-                active_time,
+                natural_sample_time,
                 duration
             )
 

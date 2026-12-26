@@ -340,8 +340,20 @@ def animate_personality(
             rig["torso"]
         )
 
+    trajectory_class = TrajectorySmoothingEngine
+
+    if os.environ.get(
+        "TOONFORGE_ADAPTIVE_TRAJECTORY_SMOOTHING", "0"
+    ) == "1":
+
+        from adaptive_trajectory_smoothing_engine import (
+            AdaptiveTrajectorySmoothingEngine
+        )
+
+        trajectory_class = AdaptiveTrajectorySmoothingEngine
+
     trajectory_engine = (
-        TrajectorySmoothingEngine(
+        trajectory_class(
             fps=fps,
             motion_speed=profile.motion_speed
         )
@@ -1276,6 +1288,121 @@ def animate_personality(
             )
         )
 
+        secondary_motion_enabled = (
+            os.environ.get(
+                "TOONFORGE_SECONDARY_BODY_MOTION", "0"
+            ) == "1"
+        )
+
+        if secondary_motion_enabled:
+
+            from secondary_body_motion_engine import (
+                SecondaryBodyMotionEngine
+            )
+
+            secondary_tracks = 0
+
+            for obj in smoothing_controls:
+
+                name = obj.name.lower()
+
+                joint = next(
+                    (
+                        value
+                        for value in ("shoulder", "elbow", "wrist")
+                        if value in name
+                    ),
+                    None
+                )
+
+                if joint is None:
+                    continue
+
+                smoothed_tracks[obj.name] = (
+                    SecondaryBodyMotionEngine.refine(
+                        smoothed_tracks[obj.name],
+                        fps,
+                        joint,
+                        profile.type
+                    )
+                )
+
+                secondary_tracks += 1
+
+            print(
+                "SECONDARY MOTION TRACKS:",
+                secondary_tracks
+            )
+
+        anticipation_enabled = (
+            os.environ.get(
+                "TOONFORGE_ANTICIPATION_FOLLOW_THROUGH", "0"
+            ) == "1"
+        )
+
+        if anticipation_enabled:
+
+            from anticipation_follow_through_engine import (
+                AnticipationFollowThroughEngine
+            )
+
+            anticipation_tracks = 0
+
+            for obj in smoothing_controls:
+
+                name = obj.name.lower()
+
+                joint = next(
+                    (
+                        value
+                        for value in ("shoulder", "elbow", "wrist")
+                        if value in name
+                    ),
+                    None
+                )
+
+                if joint is None:
+                    continue
+
+                smoothed_tracks[obj.name] = (
+                    AnticipationFollowThroughEngine.refine(
+                        smoothed_tracks[obj.name],
+                        fps,
+                        joint
+                    )
+                )
+
+                anticipation_tracks += 1
+
+            print(
+                "ANTICIPATION FOLLOW-THROUGH TRACKS:",
+                anticipation_tracks
+            )
+
+        cross_controller_enabled = (
+            os.environ.get(
+                "TOONFORGE_CROSS_CONTROLLER_SYNCHRONIZATION", "0"
+            ) == "1"
+        )
+
+        if cross_controller_enabled:
+
+            from cross_controller_synchronization_engine import (
+                CrossControllerSynchronizationEngine
+            )
+
+            smoothed_tracks = (
+                CrossControllerSynchronizationEngine.refine(
+                    gesture_tracks,
+                    smoothed_tracks
+                )
+            )
+
+            print(
+                "CROSS-CONTROLLER SYNCHRONIZED TRACKS:",
+                len(smoothed_tracks)
+            )
+
         for frame in range(1, total + 1):
 
             scene.frame_set(frame)
@@ -1454,7 +1581,9 @@ def animate_personality(
                 "smoothed_controllers": len(
                     smoothing_controls
                 ),
-                "method": "offline_gaussian",
+                "method": trajectory_engine.statistics().get(
+                    "method", "offline_gaussian"
+                ),
                 "settings": trajectory_engine.statistics()
             }
             if trajectory_engine is not None
