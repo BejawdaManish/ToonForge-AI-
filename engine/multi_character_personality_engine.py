@@ -81,10 +81,27 @@ def animate_multi_character(
     cues,
     natural_pose=False,
     smooth_transitions=False,
-    natural_body_language=False
+    natural_body_language=False,
+    emotion_gestures=False
 ):
 
+    if type(emotion_gestures) is not bool:
+        raise ValueError("Invalid emotional gesture flag")
+
+    if emotion_gestures and not natural_body_language:
+        raise ValueError(
+            "Emotional gestures require natural body language"
+        )
+
     actors = list(actors)
+
+    emotion_actors = [
+        {
+            "actor_id": actor["actor_id"],
+            "character_id": actor["character_id"]
+        }
+        for actor in actors
+    ]
 
     total = manifest["total_frames"]
     fps = manifest["fps"]
@@ -145,7 +162,9 @@ def animate_multi_character(
             natural_pose=natural_pose,
             smooth_transitions=smooth_transitions,
             natural_body_language=natural_body_language,
-            actor=actor
+            actor=actor,
+            emotion_gestures=emotion_gestures,
+            emotion_actors=emotion_actors
         )
 
         if natural_body_language:
@@ -290,6 +309,7 @@ def animate_multi_character(
 
     scene.frame_set(1)
 
+    scene["emotion_gestures"] = emotion_gestures
     scene["multi_character_animation"] = True
     scene["natural_body_language"] = bool(
         natural_body_language
@@ -300,6 +320,7 @@ def animate_multi_character(
 
     return {
         "actors": len(actors),
+        "emotion_gestures": emotion_gestures,
         "natural_body_language": bool(
             natural_body_language
         ),

@@ -1,4 +1,4 @@
-﻿import math
+import math
 
 from turning_motion_engine import TurningMotionEngine
 from direction_heading_engine import DirectionHeadingEngine
@@ -14,7 +14,9 @@ class TurningFootPlacementEngine:
         stance_width=0.48,
         lift_height=0.08,
         maximum_step_angle=45.0,
-        center=(0.0, 0.0, 0.0)
+        center=(0.0, 0.0, 0.0),
+        emotional_step_timing=False,
+        baseline_bias=0.0
     ):
 
         if not isinstance(turn, TurningMotionEngine):
@@ -30,6 +32,20 @@ class TurningFootPlacementEngine:
 
         if maximum_step_angle > 60.0:
             raise ValueError("Step angle exceeds safe planning limit")
+
+        if type(emotional_step_timing) is not bool:
+            raise ValueError("Invalid emotional step timing flag")
+
+        self.emotional_step_timing = emotional_step_timing
+
+        if (
+            isinstance(baseline_bias, bool)
+            or not math.isfinite(baseline_bias)
+            or not -0.25 <= baseline_bias <= 0.25
+        ):
+            raise ValueError("Invalid baseline turning bias")
+
+        self.baseline_bias = baseline_bias
 
         self.turn = turn
         self.stance_width = stance_width
@@ -153,6 +169,24 @@ class TurningFootPlacementEngine:
             for side in self.SIDES
         }
 
+    @staticmethod
+    def inverse_progress(progress, bias):
+
+        progress = max(0.0, min(1.0, progress))
+
+        if progress in (0.0, 1.0) or bias == 0.0:
+            return progress
+
+        discriminant = (
+            (1.0 + bias) ** 2
+            - 4.0 * bias * progress
+        )
+
+        return (
+            2.0 * progress
+            / (1.0 + bias + math.sqrt(discriminant))
+        )
+
     def evaluate(self, elapsed):
 
         motion = self.turn.evaluate(elapsed)
@@ -186,9 +220,17 @@ class TurningFootPlacementEngine:
                 "double_support": True
             }
 
+        step_progress = (
+            self.inverse_progress(
+                motion["adjusted_progress"],
+                self.baseline_bias
+            )
+            if self.emotional_step_timing
+            else t / self.turn.duration
+        )
+
         scaled = (
-            t / self.turn.duration
-            * len(self.segments)
+            step_progress * len(self.segments)
         )
 
         index = min(

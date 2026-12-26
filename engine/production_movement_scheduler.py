@@ -1,5 +1,7 @@
 import math
 
+from emotional_animation_config import EmotionalAnimationConfig
+
 from personality_movement_profile_engine import (
     PersonalityMovementProfile
 )
@@ -32,6 +34,8 @@ class ProductionMovementScheduler:
             raise ValueError("Duplicate actor IDs")
 
         self.instructions = {}
+
+        emotional_config = EmotionalAnimationConfig()
 
         for instruction in instructions or []:
 
@@ -74,7 +78,36 @@ class ProductionMovementScheduler:
                     "Movement must be at least two seconds"
                 )
 
+            emotion_movement = instruction.get(
+                "emotion_movement", False
+            )
+
+            if mode in ("walk", "turn"):
+
+                feature = (
+                    "walking" if mode == "walk"
+                    else "turning"
+                )
+
+                emotion_movement = (
+                    emotional_config.resolve_movement(
+                        feature, instruction
+                    )
+                )
+
+            if type(emotion_movement) is not bool:
+                raise ValueError(
+                    "Invalid emotion movement flag"
+                )
+
+            if emotion_movement and mode not in ("walk", "turn"):
+                raise ValueError(
+                    "Emotion movement supports walking and turning only"
+                )
+
             if mode == "walk":
+
+                segment["emotion_movement"] = emotion_movement
 
                 speed = float(
                     instruction.get("speed_factor", 0.75)
@@ -139,6 +172,7 @@ class ProductionMovementScheduler:
                     segment["personality"] = profile.profile.type
 
                 segment["angle"] = angle
+                segment["emotion_movement"] = emotion_movement
 
             self.instructions.setdefault(
                 aid, []
@@ -309,6 +343,11 @@ class ProductionMovementScheduler:
                 if segment.get("personality_movement", False):
 
                     instruction["personality_movement"] = True
+
+            if segment["mode"] in ("walk", "turn"):
+                instruction["emotion_movement"] = (
+                    segment.get("emotion_movement", False)
+                )
 
             result.append(instruction)
 

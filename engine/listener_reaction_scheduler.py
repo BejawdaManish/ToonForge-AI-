@@ -1,6 +1,8 @@
 import math
 import hashlib
 
+from emotion_reaction_profile_engine import EmotionReactionProfile
+
 from personality_listener_engine import (
     PersonalityListenerEngine
 )
@@ -8,7 +10,17 @@ from personality_listener_engine import (
 
 class ListenerReactionScheduler:
 
-    def __init__(self, profile, actor_id=None):
+    def __init__(
+        self,
+        profile,
+        actor_id=None,
+        emotion_reactions=False
+    ):
+
+        if type(emotion_reactions) is not bool:
+            raise ValueError("Invalid emotional reaction flag")
+
+        self.emotion_reactions = emotion_reactions
 
         self.profile = profile
 
@@ -78,6 +90,46 @@ class ListenerReactionScheduler:
             0.85 + variation * 0.50
         ) / speed
 
+        reaction_emotion = reaction.get(
+            "facial_emotion",
+            emotion
+        )
+
+        if reaction_emotion in ("neutral", "talking"):
+            reaction_emotion = emotion
+
+        emotional_profile = EmotionReactionProfile.evaluate(
+            reaction_emotion
+            if self.emotion_reactions
+            else "neutral"
+        )
+
+        if self.emotion_reactions:
+
+            delay *= emotional_profile[
+                "reaction_delay_multiplier"
+            ]
+
+            duration *= emotional_profile[
+                "reaction_duration_multiplier"
+            ]
+
+            reaction = dict(reaction)
+
+            for key, channel in (
+                ("head_strength", "head_reaction_multiplier"),
+                ("facial_strength", "facial_reaction_multiplier"),
+                ("gesture_strength", "body_reaction_multiplier")
+            ):
+
+                reaction[key] = max(
+                    0.0,
+                    min(
+                        1.0,
+                        reaction[key] * emotional_profile[channel]
+                    )
+                )
+
         reaction_start = start + delay
 
         reaction_end = min(
@@ -113,7 +165,11 @@ class ListenerReactionScheduler:
                 reaction_end - reaction_start
             ),
 
-            "scheduled": active
+            "scheduled": active,
+            **({
+                "emotion_reactions": True,
+                "emotion_reaction_profile": emotional_profile
+            } if self.emotion_reactions else {})
         }
 
     def evaluate(

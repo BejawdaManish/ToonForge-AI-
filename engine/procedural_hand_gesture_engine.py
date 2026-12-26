@@ -1,4 +1,4 @@
-﻿import math
+import math
 
 
 class ProceduralHandGestureEngine:
@@ -166,7 +166,9 @@ class ProceduralHandGestureEngine:
         gesture,
         t,
         duration=1.5,
-        strength=1.0
+        strength=1.0,
+        motion_speed=1.0,
+        phase_time=None
     ):
 
         if gesture not in cls.GESTURES:
@@ -192,6 +194,13 @@ class ProceduralHandGestureEngine:
             min(1.0, strength)
         )
 
+        if (
+            isinstance(motion_speed, bool)
+            or not math.isfinite(motion_speed)
+            or not 0.5 <= motion_speed <= 1.5
+        ):
+            raise ValueError("Invalid gesture motion speed")
+
         shoulder, elbow, wrist, frequency, amplitude = (
             cls.GESTURES[gesture]
         )
@@ -203,8 +212,14 @@ class ProceduralHandGestureEngine:
 
         gain = envelope * strength
 
+        if phase_time is None:
+            phase_time = t * motion_speed
+
+        if not math.isfinite(phase_time) or phase_time < 0:
+            raise ValueError("Invalid gesture phase time")
+
         oscillation = math.sin(
-            2 * math.pi * frequency * t
+            2 * math.pi * frequency * phase_time
         ) * amplitude
 
         result = {}

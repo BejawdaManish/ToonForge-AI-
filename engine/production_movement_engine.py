@@ -88,6 +88,11 @@ def heading(root):
     )
 
 
+from emotional_contact_walking_engine import (
+    EmotionalContactWalkingEngine
+)
+
+
 def animate_production_movement(
     scene,
     actors,
@@ -101,7 +106,8 @@ def animate_production_movement(
     coordinator = ProductionMovementCoordinator(
         actors,
         manifest,
-        instructions
+        instructions,
+        timeline=timeline
     )
 
     total_frames = int(manifest["total_frames"])
@@ -299,14 +305,79 @@ def animate_production_movement(
 
             if mode == "walk":
 
-                engine = ContactPreservingWalkingEngine(
-                    actor,
-                    duration=segment["duration"],
-                    speed_factor=segment["speed_factor"],
-                    ground_height=ground
-                )
+                if segment.get("emotion_movement", False):
+
+                    speed_plan = coordinator.emotional_walking_plan(
+                        aid,
+                        start,
+                        end
+                    )
+
+                    if speed_plan is None:
+                        raise RuntimeError(
+                            "Missing emotional walking speed plan"
+                        )
+
+                    engine = EmotionalContactWalkingEngine(
+                        actor,
+                        speed_plan,
+                        fps,
+                        ground_height=ground
+                    )
+
+                else:
+
+                    engine = ContactPreservingWalkingEngine(
+                        actor,
+                        duration=segment["duration"],
+                        speed_factor=segment["speed_factor"],
+                        ground_height=ground
+                    )
 
             elif mode == "turn":
+
+                turning_plan = None
+
+                if segment.get("emotion_movement", False):
+
+                    turning_plan = coordinator.emotional_turning_plan(
+                        aid,
+                        start,
+                        end
+                    )
+
+                    if turning_plan is None:
+
+                        raise RuntimeError(
+                            "Missing emotional turning plan"
+                        )
+
+                    if abs(
+                        turning_plan["duration"]
+                        - segment["duration"]
+                    ) > 1e-9:
+
+                        raise RuntimeError(
+                            "Emotional turning duration mismatch"
+                        )
+
+                    report["emotional_turning_segments"] = (
+                        report.get(
+                            "emotional_turning_segments", 0
+                        ) + 1
+                    )
+
+                    report["emotional_turning_planned_frames"] = (
+                        report.get(
+                            "emotional_turning_planned_frames", 0
+                        ) + end - start + 1
+                    )
+
+                    report["dynamic_emotional_turning_planned_frames"] = (
+                        report.get(
+                            "dynamic_emotional_turning_planned_frames", 0
+                        ) + turning_plan["dynamic_frames"]
+                    )
 
                 engine = ProductionTurningEngine(
                     actor,
@@ -315,6 +386,16 @@ def animate_production_movement(
                     ground_height=ground,
                     personality_movement=segment.get(
                         "personality_movement", False
+                    ),
+                    emotional_clock=(
+                        turning_plan["clock"]
+                        if turning_plan is not None
+                        else None
+                    ),
+                    emotional_upper_body=(
+                        turning_plan["upper_body"]
+                        if turning_plan is not None
+                        else None
                     )
                 )
 
@@ -865,6 +946,52 @@ def animate_production_movement(
 
             sample = data["arm_samples"].get(frame)
 
+            arm_emotion_multiplier = 1.0
+            torso_emotion_multiplier = 1.0
+
+            emotion_segment = gesture_segments[aid][frame]
+
+            if (
+                sample is not None
+                and emotion_segment["mode"] == "walk"
+                and emotion_segment.get("emotion_movement", False)
+            ):
+
+                emotion_state = coordinator.evaluate_emotion(
+                    aid,
+                    frame,
+                    base_speed=emotion_segment["base_speed_factor"],
+                    personality_movement=emotion_segment.get(
+                        "personality_movement", False
+                    )
+                )
+
+                arm_emotion_multiplier = emotion_state[
+                    "emotion_arm_swing_multiplier"
+                ]
+
+                torso_emotion_multiplier = emotion_state[
+                    "emotion_torso_motion_multiplier"
+                ]
+
+                assert 0.65 <= arm_emotion_multiplier <= 1.15 + 1e-9
+                assert 0.70 <= torso_emotion_multiplier <= 1.15 + 1e-9
+
+                report["emotional_overlay_frames"] = (
+                    report.get("emotional_overlay_frames", 0) + 1
+                )
+
+                if (
+                    abs(arm_emotion_multiplier - 1.0) > 1e-9
+                    or abs(torso_emotion_multiplier - 1.0) > 1e-9
+                ):
+
+                    report["dynamic_emotional_overlay_frames"] = (
+                        report.get(
+                            "dynamic_emotional_overlay_frames", 0
+                        ) + 1
+                    )
+
             role = speaker_engine.evaluate_actor(
                 aid,
                 (frame - 1) / fps
@@ -901,6 +1028,7 @@ def animate_production_movement(
                         delta = (
                             -sample["arms"][side][channel]
                             * weight
+                            * arm_emotion_multiplier
                         )
 
                     joint = (
@@ -960,6 +1088,7 @@ def animate_production_movement(
                     sample["torso_twist"]
                     * weight
                     * 0.4
+                    * torso_emotion_multiplier
                 )
 
             if role == "speaker":

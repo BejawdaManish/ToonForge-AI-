@@ -1,9 +1,23 @@
-﻿from production_movement_scheduler import (
+from copy import deepcopy
+
+from emotion_turning_plan_engine import EmotionTurningPlanEngine
+
+from production_movement_scheduler import (
     ProductionMovementScheduler
 )
 
 from walking_transition_engine import (
     WalkingTransitionEngine
+)
+
+
+from emotion_movement_frame_cache import (
+    EmotionMovementFrameCache
+)
+
+
+from emotion_walking_speed_engine import (
+    EmotionWalkingSpeedEngine
 )
 
 
@@ -13,7 +27,8 @@ class ProductionMovementCoordinator:
         self,
         actors,
         manifest,
-        instructions=None
+        instructions=None,
+        timeline=None
     ):
 
         self.actors = list(actors)
@@ -43,6 +58,102 @@ class ProductionMovementCoordinator:
 
             raise RuntimeError("Incomplete actor assignment")
 
+        self.emotion_enabled = any(
+            segment.get("emotion_movement", False)
+            for schedule in self.scheduler.schedules.values()
+            for segment in schedule
+        )
+
+        self.emotion_cache = None
+
+        if self.emotion_enabled:
+
+            if timeline is None:
+                raise ValueError(
+                    "Emotion movement requires a dialogue timeline"
+                )
+
+            self.emotion_cache = EmotionMovementFrameCache(
+                self.actors,
+                timeline,
+                manifest
+            )
+
+        self.emotion_speed_engine = None
+        self.emotion_walking_plans = {}
+
+        if self.emotion_enabled:
+
+            self.emotion_speed_engine = EmotionWalkingSpeedEngine(
+                self.emotion_cache
+            )
+
+            for aid, schedule in self.scheduler.schedules.items():
+
+                for segment in schedule:
+
+                    if segment["mode"] != "walk":
+                        continue
+
+                    if not segment.get("emotion_movement", False):
+                        continue
+
+                    start = segment["start_frame"]
+                    end = segment["end_frame"]
+
+                    plan = self.emotion_speed_engine.resolve(
+                        aid,
+                        start,
+                        end,
+                        base_speed=segment["base_speed_factor"],
+                        personality_movement=segment.get(
+                            "personality_movement", False
+                        ),
+                        emotion_movement=True
+                    )
+
+                    self.emotion_walking_plans[
+                        (aid, start, end)
+                    ] = plan
+
+        self.emotion_turning_plan_engine = None
+        self.emotion_turning_plans = {}
+
+        if self.emotion_enabled:
+
+            self.emotion_turning_plan_engine = (
+                EmotionTurningPlanEngine(
+                    self.emotion_cache
+                )
+            )
+
+            for aid, schedule in self.scheduler.schedules.items():
+
+                for segment in schedule:
+
+                    if segment["mode"] != "turn":
+                        continue
+
+                    if not segment.get("emotion_movement", False):
+                        continue
+
+                    start = segment["start_frame"]
+                    end = segment["end_frame"]
+
+                    plan = self.emotion_turning_plan_engine.resolve(
+                        aid,
+                        start,
+                        end,
+                        personality_movement=segment.get(
+                            "personality_movement", False
+                        ),
+                        emotion_movement=True
+                    )
+
+                    self.emotion_turning_plans[
+                        (aid, start, end)
+                    ] = plan
+
         self.transitions = {}
 
         for aid, schedule in self.scheduler.schedules.items():
@@ -58,6 +169,59 @@ class ProductionMovementCoordinator:
                             segment["duration"]
                         )
                     )
+
+    def emotional_walking_plan(
+        self,
+        actor_id,
+        start_frame,
+        end_frame
+    ):
+
+        key = (actor_id, start_frame, end_frame)
+
+        if key not in self.emotion_walking_plans:
+            return None
+
+        plan = self.emotion_walking_plans[key]
+
+        return {
+            **plan,
+            "frame_speeds": dict(plan["frame_speeds"])
+        }
+
+    def emotional_turning_plan(
+        self,
+        actor_id,
+        start_frame,
+        end_frame
+    ):
+
+        key = (actor_id, start_frame, end_frame)
+
+        if key not in self.emotion_turning_plans:
+            return None
+
+        return deepcopy(self.emotion_turning_plans[key])
+
+    def evaluate_emotion(
+        self,
+        actor_id,
+        frame,
+        base_speed=0.75,
+        personality_movement=False
+    ):
+
+        if self.emotion_cache is None:
+            raise RuntimeError(
+                "Emotion movement cache is disabled"
+            )
+
+        return self.emotion_cache.evaluate(
+            actor_id,
+            frame,
+            base_speed,
+            personality_movement
+        )
 
     def moving_actors(self):
 

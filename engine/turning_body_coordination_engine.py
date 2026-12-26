@@ -13,7 +13,8 @@ class TurningBodyCoordinationEngine:
         lowering_ratio=0.06,
         maximum_torso_twist=12.0,
         maximum_pelvis_tilt=3.0,
-        personality_torso_strength=1.0
+        personality_torso_strength=1.0,
+        emotional_upper_body=None
     ):
 
         if not isinstance(
@@ -46,6 +47,8 @@ class TurningBodyCoordinationEngine:
         self.personality_torso_strength = (
             personality_torso_strength
         )
+
+        self.emotional_upper_body = emotional_upper_body
 
         self.foot_engine = foot_engine
         self.turn = foot_engine.turn
@@ -146,6 +149,19 @@ class TurningBodyCoordinationEngine:
             * self.personality_torso_strength
             * velocity_weight
         )
+
+        if self.emotional_upper_body is not None:
+
+            emotion = self.emotional_upper_body.evaluate(
+                motion["elapsed"]
+            )
+
+            torso_twist *= emotion["torso_multiplier"]
+
+            torso_twist = max(
+                -25.0,
+                min(25.0, torso_twist)
+            )
 
         pelvis_heading = (
             motion["unwrapped_heading_degrees"]

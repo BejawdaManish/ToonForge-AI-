@@ -41,8 +41,12 @@ def animate_multi_character_listeners(
     scene,
     actors,
     manifest,
-    timeline
+    timeline,
+    emotion_reactions=False
 ):
+
+    if type(emotion_reactions) is not bool:
+        raise ValueError("Invalid emotional reaction flag")
 
     actors = list(actors)
 
@@ -58,6 +62,8 @@ def animate_multi_character_listeners(
         "listener_frames": 0,
         "idle_frames": 0,
         "active_reaction_frames": 0,
+        "emotional_reaction_frames": 0,
+        "dynamic_emotional_reaction_frames": 0,
         "protected_checks": 0,
         "speaker_preservation_checks": 0,
         "playback_checks": 0,
@@ -84,7 +90,8 @@ def animate_multi_character_listeners(
 
         scheduler = ListenerReactionScheduler(
             profile,
-            actor_id=actor_id
+            actor_id=actor_id,
+            emotion_reactions=emotion_reactions
         )
 
         events = {}
@@ -225,6 +232,22 @@ def animate_multi_character_listeners(
                 continue
 
             counts["active_reaction_frames"] += 1
+
+            if emotion_reactions:
+
+                counts["emotional_reaction_frames"] += 1
+
+                emotional_profile = reaction[
+                    "emotion_reaction_profile"
+                ]
+
+                if any(
+                    abs(value - 1.0) > 1e-8
+                    for key, value in emotional_profile.items()
+                    if key.endswith("_multiplier")
+                ):
+
+                    counts["dynamic_emotional_reaction_frames"] += 1
             system["active_frames"] += 1
 
             head = rig["head"]
@@ -403,9 +426,11 @@ def animate_multi_character_listeners(
     scene.frame_set(1)
 
     scene["independent_listener_reactions"] = True
+    scene["emotion_reactions"] = emotion_reactions
 
     return {
         "actors": len(actors),
+        "emotion_reactions": emotion_reactions,
         "frames": total,
         "actor_frames": total * len(actors),
         **counts,

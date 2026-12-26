@@ -1,4 +1,4 @@
-﻿import bpy
+import bpy
 import math
 
 from mathutils import Vector
@@ -218,14 +218,22 @@ class FingerControllerEngine:
         gesture,
         strength=1.0,
         frame=None,
-        fps=30
+        fps=30,
+        hand_openness=1.0
     ):
 
         if not math.isfinite(strength):
             raise ValueError("Invalid gesture strength")
 
-        if fps <= 0:
+        if not math.isfinite(fps) or fps <= 0:
             raise ValueError("Invalid FPS")
+
+        if (
+            isinstance(hand_openness, bool)
+            or not math.isfinite(hand_openness)
+            or not 0.5 <= hand_openness <= 1.5
+        ):
+            raise ValueError("Invalid hand openness")
 
         strength = max(0.0, min(1.0, strength))
 
@@ -256,6 +264,21 @@ class FingerControllerEngine:
                     + target[finger][index]
                     * strength
                 )
+
+                # Preserve explicit pointing and fist gestures.
+                if pose not in ("pointing", "fist"):
+
+                    desired = max(
+                        0.0,
+                        min(
+                            75.0,
+                            desired * (
+                                1.0
+                                + (1.0 - hand_openness)
+                                * strength
+                            )
+                        )
+                    )
 
                 previous = self._gesture_angles.get(
                     key,

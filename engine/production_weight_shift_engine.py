@@ -1,5 +1,12 @@
-﻿import bpy
+from emotional_animation_config import EmotionalAnimationConfig
+
+import bpy
 import math
+import os
+
+from unified_emotion_movement_engine import (
+    UnifiedEmotionMovementEngine
+)
 
 from mathutils import Vector
 
@@ -28,6 +35,17 @@ def animate_production_weight_shift(
 
     if scene.get("production_weight_shift"):
         raise RuntimeError("Weight shifting already applied")
+
+    actors = list(actors)
+
+    emotion_posture = (
+        EmotionalAnimationConfig().enabled("posture")
+    )
+
+    emotional_engine = (
+        UnifiedEmotionMovementEngine(actors, timeline)
+        if emotion_posture else None
+    )
 
     speaker = ActiveSpeakerEngine(
         [actor["actor_id"] for actor in actors],
@@ -93,6 +111,9 @@ def animate_production_weight_shift(
         "speaker_frames": 0,
         "listener_frames": 0,
         "idle_frames": 0,
+        "emotion_posture": emotion_posture,
+        "emotional_weight_frames": 0,
+        "dynamic_emotional_weight_frames": 0,
         "accepted_frames": 0,
         "rejected_frames": 0,
         "stable_frames": 0,
@@ -223,10 +244,31 @@ def animate_production_weight_shift(
 
             bpy.context.view_layer.update()
 
+            intensity = 0.5
+
+            if emotional_engine is not None:
+
+                emotional_state = emotional_engine.evaluate(
+                    aid,
+                    t
+                )
+
+                multiplier = emotional_state[
+                    "emotion_posture_profile"
+                ]["weight_shift_multiplier"]
+
+                intensity *= multiplier
+
+                report["emotional_weight_frames"] += 1
+
+                if abs(multiplier - 1.0) > 1e-8:
+
+                    report["dynamic_emotional_weight_frames"] += 1
+
             result = engine.apply(
                 dt=dt,
                 role=role,
-                intensity=0.5,
+                intensity=intensity,
                 base_rotation=original["channels"][1]
             )
 

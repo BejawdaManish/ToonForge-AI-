@@ -1,5 +1,12 @@
 import math
 
+from emotional_gesture_clock import EmotionalGestureClock
+
+from posture_compensation_engine import PostureCompensationEngine
+
+from emotional_arm_pose_engine import EmotionalArmPoseEngine
+from emotion_gesture_profile_engine import EmotionGestureProfile
+
 from adaptive_context_gesture_engine import (
     AdaptiveContextGestureEngine
 )
@@ -60,6 +67,8 @@ class UnifiedPersonalityBodyLanguageEngine:
         self.controls = self.gestures.controls
 
         self.torso = rig["torso"]
+        self.emotional_clock = EmotionalGestureClock()
+        self.emotional_event = None
 
 
     def evaluate(
@@ -70,7 +79,10 @@ class UnifiedPersonalityBodyLanguageEngine:
         base_duration=1.5,
         strength=1.0,
         preferred_side="right",
-        phase_offset=0.0
+        phase_offset=0.0,
+        emotion_profile=None,
+        advance_emotional_clock=False,
+        emotional_event=None
     ):
 
         state = self.conversation.evaluate(
@@ -137,11 +149,35 @@ class UnifiedPersonalityBodyLanguageEngine:
             + library_time
         )
 
+        phase_time = None
+
+        if (
+            advance_emotional_clock
+            and emotion_profile is not None
+            and self.profile.enabled("gestures")
+        ):
+
+            if emotional_event != self.emotional_event:
+                self.emotional_clock.reset()
+                self.emotional_event = emotional_event
+
+            phase_time = self.emotional_clock.evaluate(
+                sample_time,
+                emotion_profile["gesture_speed"]
+            )
+
         offsets = self.gestures.library.evaluate(
             mapping["selected_gesture"],
             sample_time,
             duration=sample_duration,
-            strength=mapping["strength"]
+            strength=mapping["strength"],
+            phase_time=phase_time,
+            motion_speed=(
+                emotion_profile["gesture_speed"]
+                if emotion_profile is not None
+                and self.profile.enabled("gestures")
+                else 1.0
+            )
         )
 
 
@@ -173,6 +209,25 @@ class UnifiedPersonalityBodyLanguageEngine:
                         y *= 1.5
 
                     offsets[key] = (x, y, z)
+
+        emotional_enabled = (
+            emotion_profile is not None
+            and self.profile.enabled("gestures")
+        )
+
+        if emotional_enabled:
+
+            for channel in EmotionGestureProfile.CHANNELS:
+
+                value = emotion_profile[channel]
+
+                if (
+                    not math.isfinite(value)
+                    or not 0.5 <= value <= 1.5
+                ):
+                    raise ValueError(
+                        "Invalid emotional gesture multiplier"
+                    )
 
         rotations = {}
 
@@ -210,6 +265,44 @@ class UnifiedPersonalityBodyLanguageEngine:
                 for axis in range(3)
             )
 
+            if emotional_enabled:
+
+                emotional_weight = weight
+
+                if style["weights"]["Left"] != style["weights"]["Right"]:
+
+                    dominant = max(style["weights"].values())
+
+                    if weight < dominant:
+
+                        emotional_weight = max(
+                            0.0,
+                            min(
+                                1.0,
+                                dominant - (
+                                    dominant - weight
+                                ) * emotion_profile["asymmetry"]
+                            )
+                        )
+
+                result = EmotionalArmPoseEngine.evaluate(
+                    joint,
+                    baseline=rest[controller.name],
+                    offset=tuple(
+                        value
+                        * scale
+                        * emotional_weight
+                        * state["envelope"]
+                        for value in offsets[key]
+                    ),
+                    profile=emotion_profile
+                )
+
+                rotations[controller.name] = tuple(
+                    max(-limit, min(limit, value))
+                    for value in result["rotation"]
+                )
+
         # PersonalityPostureEngine already applies
         # the personality configuration multipliers.
 
@@ -237,7 +330,23 @@ class UnifiedPersonalityBodyLanguageEngine:
             "active": state["active"],
             "completed": state["completed"],
             "gesture_rotations": rotations,
-            "torso_rotation": posture["rotation"],
+            "torso_rotation": (
+                tuple(
+                    max(
+                        -limit,
+                        min(
+                            limit,
+                            value * emotion_profile["torso_expression"]
+                        )
+                    )
+                    for value, limit in zip(
+                        posture["rotation"],
+                        PostureCompensationEngine.LIMITS
+                    )
+                )
+                if emotional_enabled
+                else posture["rotation"]
+            ),
             "arm_weights": style["weights"]
         }
 

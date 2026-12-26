@@ -1,3 +1,5 @@
+from emotional_animation_config import EmotionalAnimationConfig
+
 
 import bpy
 from gesture_stage_audit import audit_gestures
@@ -186,7 +188,10 @@ def build_production_animation(
         cues,
         natural_pose=True,
         smooth_transitions=True,
-        natural_body_language=True
+        natural_body_language=True,
+        emotion_gestures=(
+            EmotionalAnimationConfig().enabled("gestures")
+        )
     )
 
     audit_gestures(scene, actors, "01_base")
@@ -207,7 +212,13 @@ def build_production_animation(
 
     report["listener"] = (
         animate_multi_character_listeners(
-            scene, actors, manifest, timeline
+            scene,
+            actors,
+            manifest,
+            timeline,
+            emotion_reactions=(
+                EmotionalAnimationConfig().enabled("reactions")
+            )
         )
     )
 
@@ -362,18 +373,49 @@ def build_production_animation(
             "Production breathing failed"
         )
 
-    movement_instructions = list(
-        locomotion_instructions or []
+    emotional_config = EmotionalAnimationConfig()
+
+    report["emotional_animation"] = (
+        emotional_config.statistics()
     )
+
+    movement_instructions = [
+        dict(item)
+        for item in locomotion_instructions or []
+    ]
+
+    for item in movement_instructions:
+
+        mode = item.get("mode", "walk")
+
+        if mode in ("walk", "turn"):
+
+            feature = (
+                "walking" if mode == "walk"
+                else "turning"
+            )
+
+            enabled = emotional_config.resolve_movement(
+                feature, item
+            )
+
+            if enabled or "emotion_movement" in item:
+                item["emotion_movement"] = enabled
 
     movement_actor_ids = [
         item["actor_id"]
         for item in movement_instructions
     ]
 
+    for item in movement_instructions:
+
+        if type(item.get("emotion_movement", False)) is not bool:
+            raise ValueError("Invalid emotion movement flag")
+
     use_multi_segment_movement = (
         any(
             "mode" in item
+            or item.get("emotion_movement", False)
             for item in movement_instructions
         )
         or len(movement_actor_ids)
@@ -389,7 +431,8 @@ def build_production_animation(
         locomotion = ProductionMovementCoordinator(
             actors,
             manifest,
-            movement_instructions
+            movement_instructions,
+            timeline=timeline
         )
 
     else:
@@ -484,6 +527,7 @@ def build_production_animation(
         and locomotion.walking_actors()
         and any(
             item.get("personality_movement", False)
+            or item.get("emotion_movement", False)
             for item in movement_instructions
         )
     ):

@@ -4,6 +4,8 @@ import bpy
 from mathutils import Vector, Matrix
 
 from turning_motion_engine import TurningMotionEngine
+from emotional_turning_clock import EmotionalTurningClock
+from emotional_turning_upper_body_engine import EmotionalTurningUpperBodyEngine
 
 from personality_turning_motion_engine import (
     PersonalityTurningMotionEngine
@@ -25,7 +27,9 @@ class ProductionTurningEngine:
         angle=90.0,
         duration=4.0,
         ground_height=None,
-        personality_movement=False
+        personality_movement=False,
+        emotional_clock=None,
+        emotional_upper_body=None
     ):
 
         if not actor.get("full_body_assembled"):
@@ -107,19 +111,66 @@ class ProductionTurningEngine:
             else None
         )
 
+        if emotional_clock is not None:
+
+            if not isinstance(
+                emotional_clock, EmotionalTurningClock
+            ):
+                raise TypeError("Invalid emotional turning clock")
+
+            if abs(emotional_clock.duration - duration) > 1e-8:
+                raise ValueError("Emotional turning duration mismatch")
+
+        self.emotional_clock = emotional_clock
+
+        if emotional_upper_body is not None:
+
+            if not isinstance(
+                emotional_upper_body,
+                EmotionalTurningUpperBodyEngine
+            ):
+                raise TypeError("Invalid emotional upper body engine")
+
+            if abs(
+                emotional_upper_body.duration - duration
+            ) > 1e-8:
+                raise ValueError("Upper body duration mismatch")
+
+        self.emotional_upper_body = emotional_upper_body
+
+        baseline_bias = (
+            self.personality_motion.bias
+            if self.personality_motion is not None
+            else 0.0
+        )
+
+        self.emotional_step_timing = (
+            emotional_clock is not None
+            and any(
+                abs(bias - baseline_bias) > 1e-12
+                for bias in emotional_clock.biases
+            )
+        )
+
         self.turn = TurningMotionEngine(
             start_heading=0.0,
             target_heading=angle,
             duration=duration,
             direction="left" if angle >= 0 else "right",
-            personality_motion=self.personality_motion
+            personality_motion=(
+                emotional_clock
+                if emotional_clock is not None
+                else self.personality_motion
+            )
         )
 
         self.feet = TurningFootPlacementEngine(
             self.turn,
             stance_width=self.stance_width,
             lift_height=0.08,
-            maximum_step_angle=45.0
+            maximum_step_angle=45.0,
+            emotional_step_timing=self.emotional_step_timing,
+            baseline_bias=baseline_bias
         )
 
         torso_strength = 1.0
@@ -136,7 +187,8 @@ class ProductionTurningEngine:
 
         self.body = TurningBodyCoordinationEngine(
             self.feet,
-            personality_torso_strength=torso_strength
+            personality_torso_strength=torso_strength,
+            emotional_upper_body=self.emotional_upper_body
         )
 
         head_strength = 1.0

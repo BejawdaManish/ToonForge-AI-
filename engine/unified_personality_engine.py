@@ -1,3 +1,5 @@
+from emotional_animation_config import EmotionalAnimationConfig
+
 import bpy
 import math
 
@@ -93,8 +95,46 @@ def animate_personality(
     natural_pose=False,
     smooth_transitions=False,
     natural_body_language=False,
-    actor=None
+    actor=None,
+    emotion_gestures=False,
+    emotion_actors=None
 ):
+
+    if type(emotion_gestures) is not bool:
+        raise ValueError("Invalid emotional gesture flag")
+
+    import os
+
+    from emotional_upper_body_posture_engine import (
+        EmotionalUpperBodyPostureEngine
+    )
+
+    emotion_posture = (
+        EmotionalAnimationConfig().enabled("posture")
+        and actor is not None
+        and natural_body_language
+    )
+
+    emotional_engine = None
+
+    if emotion_gestures or emotion_posture:
+
+        if actor is None or not natural_body_language:
+            raise ValueError(
+                "Emotional gestures require natural body language"
+            )
+
+        from unified_emotion_movement_engine import (
+            UnifiedEmotionMovementEngine
+        )
+
+        if emotion_actors is None:
+            raise ValueError("Missing emotional actor registry")
+
+        emotional_engine = UnifiedEmotionMovementEngine(
+            emotion_actors,
+            timeline
+        )
 
     fps = manifest["fps"]
     total = manifest["total_frames"]
@@ -366,16 +406,41 @@ def animate_personality(
 
             body_state = body_timeline.evaluate(t)
 
+            emotional_profile = None
+            posture_profile = None
+
+            if emotional_engine is not None:
+
+                emotional_state = emotional_engine.evaluate(
+                    speaker,
+                    t
+                )
+
+                if emotion_gestures:
+
+                    emotional_profile = emotional_state[
+                        "emotion_gesture_profile"
+                    ]
+
+                if emotion_posture:
+
+                    posture_profile = emotional_state[
+                        "emotion_posture_profile"
+                    ]
+
             if body_state["role"] == "idle":
 
                 body_engine.reset()
+                body_engine.emotional_clock.reset()
+                body_engine.emotional_event = None
 
             else:
 
                 settings = {
                     "role": body_state["role"],
                     "base_duration": body_state["duration"],
-                    "strength": body_state["strength"]
+                    "strength": body_state["strength"],
+                    "emotion_profile": emotional_profile
                 }
 
                 initial = body_engine.evaluate(
@@ -398,6 +463,12 @@ def animate_personality(
                 body_result = body_engine.apply(
                     body_state["dialogue"],
                     progress * effective_duration,
+                    advance_emotional_clock=True,
+                    emotional_event=(
+                        body_state["role"],
+                        body_state["dialogue"],
+                        round(t - body_state["local_time"], 6)
+                    ),
                     **settings
                 )
 
@@ -430,7 +501,13 @@ def animate_personality(
                         gesture_name,
                         strength=finger_strength,
                         frame=frame,
-                        fps=fps
+                        fps=fps,
+                        hand_openness=(
+                            emotional_profile["hand_openness"]
+                            if emotional_profile is not None
+                            and profile.enabled("gestures")
+                            else 1.0
+                        )
                     )
 
         else:
@@ -473,6 +550,23 @@ def animate_personality(
 
             config = standing_engine.evaluate()
 
+            if emotion_posture and posture_profile is not None:
+
+                config["strength"] = min(
+                    1.0,
+                    config["strength"]
+                    * posture_profile["standing_strength_multiplier"]
+                )
+
+                config["asymmetry"] = max(
+                    -1.0,
+                    min(
+                        1.0,
+                        config["asymmetry"]
+                        * posture_profile["standing_asymmetry_multiplier"]
+                    )
+                )
+
             standing_pose = (
                 standing_engine.engine.get_standing_pose(
                     strength=config["strength"],
@@ -505,6 +599,33 @@ def animate_personality(
                         target,
                         blend
                     )
+
+        if (
+            emotion_posture
+            and body_engine is not None
+            and posture_profile is not None
+        ):
+
+            posture_result = EmotionalUpperBodyPostureEngine.evaluate(
+                tuple(rig["torso"].rotation_euler),
+                tuple(rig["arms"]["Left"].rotation_euler),
+                tuple(rig["arms"]["Right"].rotation_euler),
+                profile=posture_profile
+            )
+
+            rig["torso"].rotation_euler = (
+                posture_result["torso_rotation"]
+            )
+
+            for side in ("Left", "Right"):
+
+                shoulder = rig["arms"][side]
+
+                shoulder.rotation_euler = mix(
+                    tuple(shoulder.rotation_euler),
+                    posture_result[side.lower() + "_shoulder"],
+                    0.25 if body_state["role"] == "speaker" else 1.0
+                )
 
         # Collect raw gesture trajectories.
 

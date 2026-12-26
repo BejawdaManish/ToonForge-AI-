@@ -114,6 +114,27 @@ class TurningHeadAnticipationEngine:
         head_yaw *= self.personality_strength
         head_pitch *= self.personality_strength
 
+        if self.body_engine.emotional_upper_body is not None:
+
+            emotion = (
+                self.body_engine.emotional_upper_body.evaluate(t)
+            )
+
+            multiplier = emotion["head_multiplier"]
+
+            head_yaw *= multiplier
+            head_pitch *= multiplier
+
+            head_yaw = max(
+                -45.0,
+                min(45.0, head_yaw)
+            )
+
+            head_pitch = max(
+                -10.0,
+                min(10.0, head_pitch)
+            )
+
         head_heading = torso_heading + head_yaw
 
         return {
