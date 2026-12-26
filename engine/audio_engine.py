@@ -380,6 +380,31 @@ def process_line(index, line, folder, ffmpeg, speech_folder=None, enhance=False)
         print("PEAK AFTER:", round(enhancement["peak_after"], 2))
         print("VOLUME BALANCING: PASSED")
 
+    import os
+
+    if enhance and os.getenv(
+        "TOONFORGE_AUDIO_MASTERING", "0"
+    ) == "1":
+
+        from speech_clarity_peak_protection_engine import (
+            SpeechClarityPeakProtectionEngine
+        )
+
+        clarity_report = (
+            SpeechClarityPeakProtectionEngine.process(
+                audio,
+                SpeechClarityPeakProtectionEngine.evaluate(0.5),
+                ffmpeg=ffmpeg
+            )
+        )
+
+        print(
+            "SPEECH CLARITY:",
+            index + 1,
+            "| PROCESSED:",
+            clarity_report["processed"]
+        )
+
     cues = extract_cues(audio, cuefile)
 
     with wave.open(str(audio), "rb") as wav:

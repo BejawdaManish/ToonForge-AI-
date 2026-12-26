@@ -1,4 +1,4 @@
-﻿import json
+import json
 import math
 import wave
 import hashlib
@@ -305,6 +305,84 @@ def mix_audio(folder, output):
         "effects": applied,
         "speech_preserved": True
     }
+
+    import os
+
+    mastering_enabled = (
+        os.getenv("TOONFORGE_AUDIO_MASTERING", "0") == "1"
+    )
+
+    if mastering_enabled:
+
+        from unified_audio_mastering_engine import (
+            UnifiedAudioMasteringEngine
+        )
+
+        mastering = UnifiedAudioMasteringEngine.process(
+            output,
+            strength=1.0,
+            target_lufs=-16.0,
+            noise_floor_dbfs=None,
+            clarity_enabled=False
+        )
+
+        after = mastering["after"]
+
+        if after["samples"] != count:
+            raise RuntimeError("Mastering sample mismatch")
+
+        if hashlib.sha256(
+            speech_path.read_bytes()
+        ).hexdigest() != original_hash:
+            raise RuntimeError("Original speech changed")
+
+        report["pre_mastering_rms_dbfs"] = (
+            report["mixed_rms_dbfs"]
+        )
+
+        report["pre_mastering_peak_dbfs"] = (
+            report["peak_dbfs"]
+        )
+
+        report["mixed_rms_dbfs"] = after["rms_dbfs"]
+
+        report["peak_dbfs"] = after["sample_peak_dbfs"]
+
+        report["audio_mastering"] = {
+            "enabled": True,
+            "processed": mastering["processed"],
+            "target_lufs": -16.0,
+            "integrated_lufs_before": (
+                mastering["before"]["integrated_lufs"]
+            ),
+            "integrated_lufs_after": (
+                after["integrated_lufs"]
+            ),
+            "true_peak_dbtp": after["true_peak_dbtp"],
+            "samples": after["samples"],
+            "target_reached": mastering.get(
+                "target_reached", False
+            ),
+            "stages": {
+                name: stage["processed"]
+                for name, stage in mastering["stages"].items()
+            }
+        }
+
+        print(
+            "AUDIO MASTERING:",
+            mastering["before"]["integrated_lufs"],
+            "->",
+            after["integrated_lufs"],
+            "LUFS"
+        )
+
+        print(
+            "MASTERED TRUE PEAK:",
+            after["true_peak_dbtp"]
+        )
+
+        print("MASTERING TIMING PRESERVATION: PASSED")
 
     (output.parent / "mix_report.json").write_text(
         json.dumps(report, indent=4),

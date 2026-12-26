@@ -1,4 +1,4 @@
-﻿import shutil
+import shutil
 import tempfile
 
 from pathlib import Path
@@ -127,6 +127,10 @@ def mix_reconstructed_audio(episode, workspace):
         effects = mix_report["effects"]
 
         manifest.update({
+            "audio_mastering": mix_report.get(
+                "audio_mastering",
+                {"enabled": False, "processed": False}
+            ),
             "audio_mixing": True,
             "mixed_audio": mixed.name,
             "mix_report": "mix_report.json",

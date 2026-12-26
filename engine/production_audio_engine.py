@@ -340,6 +340,11 @@ def generate_production_audio(config):
         if mix_report["total_cues"] != manifest["total_cues"]:
             raise RuntimeError("Mixed audio cue mismatch")
 
+        manifest["audio_mastering"] = mix_report.get(
+            "audio_mastering",
+            {"enabled": False, "processed": False}
+        )
+
         manifest["audio_mixing"] = True
         manifest["mixed_audio"] = "conversation_mixed.wav"
         manifest["mix_report"] = "mix_report.json"
