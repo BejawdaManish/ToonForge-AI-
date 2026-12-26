@@ -1,4 +1,4 @@
-﻿import bpy
+import bpy
 import math
 import wave
 
@@ -291,6 +291,37 @@ def verify_shared_playback(
             else:
 
                 expected = get_shape("X")
+
+            expressive_targets = actor.get(
+                "expressive_mouth_expected", {}
+            )
+
+            if expressive_targets:
+
+                expressive_expected = expressive_targets[frame]
+
+                if (
+                    not enabled
+                    or actor_id != speaker
+                    or expected[1] <= 0.10
+                ):
+
+                    if max(
+                        abs(a - b)
+                        for a, b in zip(
+                            expressive_expected,
+                            expected
+                        )
+                    ) > TOLERANCE:
+
+                        raise RuntimeError(
+                            f"Protected mouth pose changed: "
+                            f"{actor_id}, frame={frame}"
+                        )
+
+                else:
+
+                    expected = expressive_expected
 
             if not all(
                 math.isfinite(v) for v in actual

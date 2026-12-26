@@ -2,6 +2,15 @@ from emotional_animation_config import EmotionalAnimationConfig
 
 import bpy
 import math
+import os
+
+from intelligent_blink_engine import IntelligentBlinkEngine
+from facial_micro_expression_engine import FacialMicroExpressionEngine
+from conversational_facial_reaction_engine import ConversationalFacialReactionEngine
+
+from emotional_eyebrow_motion_engine import (
+    EmotionalEyebrowMotionEngine
+)
 
 from adaptive_gesture_engine import measure_proportions
 
@@ -15,11 +24,13 @@ from personality_reaction_engine import PersonalityReactionEngine
 from universal_facial_engine import (
     EMOTIONS,
     NEUTRAL,
+    apply_expression,
     blink_at,
     insert_face_keyframes
 )
 
 from universal_lipsync_engine import apply_mouth
+from expressive_lipsync_engine import ExpressiveLipSyncEngine
 
 from dialogue_sync_engine import (
     animate_dialogue,
@@ -103,7 +114,6 @@ def animate_personality(
     if type(emotion_gestures) is not bool:
         raise ValueError("Invalid emotional gesture flag")
 
-    import os
 
     from emotional_upper_body_posture_engine import (
         EmotionalUpperBodyPostureEngine
@@ -351,6 +361,34 @@ def animate_personality(
 
     blink_offset = 0.0 if speaker == "A" else 0.65
 
+    expressive_lipsync = (
+        os.environ.get(
+            "TOONFORGE_EXPRESSIVE_LIPSYNC", "0"
+        ) == "1"
+        and profile.enabled("lip_sync")
+    )
+
+    expressive_mouth_expected = {}
+
+    intelligent_blink = None
+
+    if (
+        os.environ.get(
+            "TOONFORGE_INTELLIGENT_BLINKING", "0"
+        ) == "1"
+        and profile.enabled("blinking")
+    ):
+
+        blink_seed = sum(
+            (index + 1) * ord(char)
+            for index, char in enumerate(str(speaker))
+        )
+
+        intelligent_blink = IntelligentBlinkEngine(
+            profile.type,
+            seed=blink_seed
+        )
+
     counts = {
         "speaker": 0,
         "listener": 0,
@@ -432,6 +470,49 @@ def animate_personality(
             motion
         )
 
+        if expressive_lipsync:
+
+            base_pose = get_speaker_pose(
+                cues, speaker, t
+            )
+
+            speaking_now = any(
+                line["speaker"] == speaker
+                and line["start"] <= t < line["end"]
+                for line in timeline
+            )
+
+            expressive_pose = ExpressiveLipSyncEngine.evaluate(
+                pose=base_pose,
+                personality=profile.type,
+                time=t,
+                emotion=emotion,
+                strength=min(
+                    1.0,
+                    max(0.0, profile.facial_intensity)
+                ),
+                speaking=speaking_now,
+                phase_offset=blink_offset
+            )
+
+            apply_mouth(
+                mouth_rig,
+                width=expressive_pose[0],
+                opening=expressive_pose[1]
+            )
+
+            if not mouth.keyframe_insert(
+                data_path="scale",
+                frame=frame
+            ):
+                raise RuntimeError(
+                    "Expressive mouth keyframe failed"
+                )
+
+            expressive_mouth_expected[frame] = expressive_pose
+
+            mouth_before = tuple(mouth.scale)
+
         config = EMOTIONS.get(
             emotion,
             NEUTRAL
@@ -443,11 +524,119 @@ def animate_personality(
             strength=weight
         )
 
-        blink = (
-            blink_at(t + blink_offset)
-            if profile.enabled("blinking")
-            else 1.0
-        )
+        if intelligent_blink is not None:
+
+            blink = intelligent_blink.evaluate(
+                t,
+                role=role,
+                emotion=emotion
+            )
+
+            apply_expression(
+                face,
+                expression,
+                blink
+            )
+
+        else:
+
+            blink = (
+                blink_at(t + blink_offset)
+                if profile.enabled("blinking")
+                else 1.0
+            )
+
+        if (
+            os.environ.get(
+                "TOONFORGE_EMOTIONAL_EYEBROWS", "0"
+            ) == "1"
+            and profile.enabled("facial_expressions")
+            and role != "idle"
+        ):
+
+            eyebrow_emotion = (
+                "talking"
+                if role == "speaker" and emotion == "neutral"
+                else emotion
+            )
+
+            expression = EmotionalEyebrowMotionEngine.evaluate(
+                config=expression,
+                emotion=eyebrow_emotion,
+                personality=profile.type,
+                elapsed=max(0.0, local_time),
+                strength=min(
+                    1.0,
+                    max(0.0, weight * profile.facial_intensity)
+                )
+            )
+
+            apply_expression(
+                face,
+                expression,
+                blink
+            )
+
+        if (
+            os.environ.get(
+                "TOONFORGE_FACIAL_MICRO_EXPRESSIONS", "0"
+            ) == "1"
+            and profile.enabled("facial_expressions")
+        ):
+
+            expression = FacialMicroExpressionEngine.evaluate(
+                config=expression,
+                personality=profile.type,
+                time=t,
+                role=role,
+                emotion=emotion,
+                blink=blink,
+                strength=min(
+                    1.0,
+                    max(0.0, profile.facial_intensity)
+                ),
+                phase_offset=blink_offset
+            )
+
+            apply_expression(
+                face,
+                expression,
+                blink
+            )
+
+        if (
+            os.environ.get(
+                "TOONFORGE_CONVERSATIONAL_FACIAL_REACTIONS", "0"
+            ) == "1"
+            and profile.enabled("facial_expressions")
+            and role != "idle"
+            and (
+                role != "listener"
+                or profile.enabled("listener_reactions")
+            )
+        ):
+
+            expression = ConversationalFacialReactionEngine.evaluate(
+                config=expression,
+                personality=profile.type,
+                role=role,
+                emotion=emotion,
+                elapsed=max(0.0, local_time),
+                weight=min(
+                    1.0,
+                    max(
+                        0.0,
+                        weight * profile.facial_intensity
+                    )
+                ),
+                blink=blink
+            )
+
+            apply_expression(
+                face,
+                expression,
+                blink
+            )
 
         if blink < 0.8:
 
@@ -1170,6 +1359,10 @@ def animate_personality(
             else (1.0, 1.0)
         )
 
+        if expressive_lipsync:
+
+            expected_mouth = expressive_mouth_expected[frame]
+
         check_values(
             (mouth.scale.x, mouth.scale.z),
             expected_mouth,
@@ -1284,5 +1477,11 @@ def animate_personality(
         print(key.upper(), ":", value)
 
     print("TOONFORGE UNIFIED PERSONALITY SUCCESS")
+
+    statistics["expressive_mouth_expected"] = (
+        expressive_mouth_expected
+        if expressive_lipsync
+        else {}
+    )
 
     return statistics

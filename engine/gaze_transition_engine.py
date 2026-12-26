@@ -1,5 +1,6 @@
 
 import math
+import os
 
 
 class GazeTransitionEngine:
@@ -125,15 +126,37 @@ class GazeTransitionEngine:
 
             if state["valid"]:
 
-                yaw = (
-                    state["raw_yaw"]
-                    + behaviour["yaw_offset"]
-                )
+                if os.environ.get(
+                    "TOONFORGE_NATURAL_GAZE", "0"
+                ) == "1":
 
-                pitch = (
-                    state["raw_pitch"]
-                    + behaviour["pitch_offset"]
-                )
+                    base = adaptive.evaluate(
+                        side,
+                        state["raw_yaw"],
+                        state["raw_pitch"]
+                    )
+
+                    yaw = (
+                        base["yaw"]
+                        + behaviour["yaw_offset"]
+                    )
+
+                    pitch = (
+                        base["pitch"]
+                        + behaviour["pitch_offset"]
+                    )
+
+                else:
+
+                    yaw = (
+                        state["raw_yaw"]
+                        + behaviour["yaw_offset"]
+                    )
+
+                    pitch = (
+                        state["raw_pitch"]
+                        + behaviour["pitch_offset"]
+                    )
 
             safe = adaptive.evaluate(
                 side, yaw, pitch

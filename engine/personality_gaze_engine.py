@@ -1,5 +1,6 @@
 
 import math
+import os
 
 
 class PersonalityGazeEngine:
@@ -142,6 +143,22 @@ class PersonalityGazeEngine:
         )
 
         elapsed = time + phase_offset
+
+        if os.environ.get(
+            "TOONFORGE_NATURAL_GAZE", "0"
+        ) == "1":
+
+            # Smooth, deterministic timing variation.
+            # Preserve reproducibility across renders.
+
+            elapsed += (
+                0.18 * math.sin(
+                    0.73 * elapsed + phase_offset
+                )
+                + 0.09 * math.sin(
+                    1.31 * elapsed + phase_offset
+                )
+            )
 
         cycle_index = math.floor(
             elapsed / period

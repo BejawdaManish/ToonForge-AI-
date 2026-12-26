@@ -123,6 +123,7 @@ def animate_multi_character(
             raise RuntimeError("Actor is not rigged")
 
     statistics = {}
+    expressive_mouth_targets = {}
 
     playback = {}
 
@@ -202,6 +203,14 @@ def animate_multi_character(
 
             print("BODY CONTROLLER OWNERSHIP: PASSED")
 
+        expressive_mouth_targets[actor_id] = stats.pop(
+            "expressive_mouth_expected"
+        )
+
+        actor["expressive_mouth_expected"] = (
+            expressive_mouth_targets[actor_id]
+        )
+
         statistics[actor_id] = stats
 
         playback[actor_id] = capture_playback(
@@ -266,6 +275,39 @@ def animate_multi_character(
                 if actor["profile"].enabled("lip_sync")
                 else (1.0, 1.0)
             )
+
+            speaking_now = any(
+                line["speaker"] == actor_id
+                and line["start"] <= t < line["end"]
+                for line in timeline
+            )
+
+            expressive_targets = expressive_mouth_targets[
+                actor_id
+            ]
+
+            if expressive_targets:
+
+                expressive_expected = expressive_targets[frame]
+
+                if not speaking_now or expected[1] <= 0.10:
+
+                    if max(
+                        abs(a - b)
+                        for a, b in zip(
+                            expressive_expected,
+                            expected
+                        )
+                    ) > TOLERANCE:
+
+                        raise RuntimeError(
+                            f"Protected mouth pose changed: "
+                            f"{actor_id}: {frame}"
+                        )
+
+                else:
+
+                    expected = expressive_expected
 
             actual = (
                 mouth.scale.x,

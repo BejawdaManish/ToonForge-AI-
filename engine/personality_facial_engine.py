@@ -1,4 +1,9 @@
-﻿import math
+import math
+import os
+
+from natural_facial_expression_profile_engine import (
+    NaturalFacialExpressionProfileEngine
+)
 
 from universal_facial_engine import (
     NEUTRAL,
@@ -39,6 +44,27 @@ class PersonalityFacialEngine:
         if not self.profile.enabled("facial_expressions"):
 
             intensity = 0.0
+
+        if os.environ.get(
+            "TOONFORGE_NATURAL_FACIAL_EXPRESSIONS", "0"
+        ) == "1":
+
+            adjusted = NaturalFacialExpressionProfileEngine.evaluate(
+                self.profile.type,
+                config,
+                strength=1.0
+            )
+
+            return tuple(
+                max(lower, min(upper,
+                    base + (target - base) * intensity
+                ))
+                for base, target, (lower, upper) in zip(
+                    NEUTRAL,
+                    adjusted,
+                    NaturalFacialExpressionProfileEngine.LIMITS
+                )
+            )
 
         return tuple(
             base + (target - base) * intensity
