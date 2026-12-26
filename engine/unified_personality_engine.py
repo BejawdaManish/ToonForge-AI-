@@ -727,6 +727,12 @@ def animate_personality(
                         "interaction_gesture_side", "right"
                     )
 
+                settings["emotional_event"] = (
+                    body_state["role"],
+                    body_state["dialogue"],
+                    round(t - body_state["local_time"], 6)
+                )
+
                 initial = body_engine.evaluate(
                     body_state["dialogue"],
                     0.0,
@@ -748,11 +754,6 @@ def animate_personality(
                     body_state["dialogue"],
                     progress * effective_duration,
                     advance_emotional_clock=True,
-                    emotional_event=(
-                        body_state["role"],
-                        body_state["dialogue"],
-                        round(t - body_state["local_time"], 6)
-                    ),
                     **settings
                 )
 
@@ -1377,6 +1378,27 @@ def animate_personality(
             print(
                 "ANTICIPATION FOLLOW-THROUGH TRACKS:",
                 anticipation_tracks
+            )
+
+        if os.getenv(
+            "TOONFORGE_WHOLE_BODY_ANIMATION_POLISH", "0"
+        ) == "1":
+
+            from whole_body_animation_polish_engine import (
+                WholeBodyAnimationPolishEngine
+            )
+
+            smoothed_tracks = (
+                WholeBodyAnimationPolishEngine.refine(
+                    gesture_tracks,
+                    smoothed_tracks,
+                    fps
+                )
+            )
+
+            print(
+                "WHOLE BODY POLISHED TRACKS:",
+                len(smoothed_tracks)
             )
 
         cross_controller_enabled = (

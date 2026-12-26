@@ -75,6 +75,13 @@ class UnifiedPersonalityBodyLanguageEngine:
         self.emotional_clock = EmotionalGestureClock()
         self.emotional_event = None
 
+        from gesture_repetition_reduction_engine import (
+            GestureRepetitionReductionEngine
+        )
+
+        self.gesture_history = GestureRepetitionReductionEngine()
+
+
 
     def evaluate(
         self,
@@ -120,6 +127,33 @@ class UnifiedPersonalityBodyLanguageEngine:
                 self.gestures.library.GESTURES.keys()
             )
         )
+
+        if (
+            os.getenv(
+                "TOONFORGE_INTELLIGENT_GESTURE_VARIATION", "0"
+            ) == "1"
+            and self.profile.enabled("gestures")
+        ):
+            from intelligent_gesture_variation_engine import (
+                IntelligentGestureVariationEngine
+            )
+
+            selector = (
+                self.gesture_history.select
+                if os.getenv(
+                    "TOONFORGE_GESTURE_REPETITION_REDUCTION", "0"
+                ) == "1"
+                else IntelligentGestureVariationEngine.select
+            )
+
+            mapping = selector(
+                mapping=mapping,
+                dialogue=dialogue,
+                personality=self.profile.type,
+                event_id=emotional_event,
+                available_gestures=self.gestures.library.GESTURES.keys(),
+                role=role
+            )
 
         style = self.styles.evaluate(
             mapping["style"],
@@ -221,6 +255,25 @@ class UnifiedPersonalityBodyLanguageEngine:
                 )
 
                 natural_sample_time = timing["adjusted_time"]
+
+            if os.getenv(
+                "TOONFORGE_DIALOGUE_GESTURE_TIMING", "0"
+            ) == "1":
+
+                from dialogue_gesture_timing_engine import (
+                    DialogueGestureTimingEngine
+                )
+
+                dialogue_timing = DialogueGestureTimingEngine.evaluate(
+                    natural_sample_time,
+                    duration,
+                    dialogue,
+                    context=mapping["context"],
+                    role=role,
+                    strength=strength
+                )
+
+                natural_sample_time = dialogue_timing["adjusted_time"]
 
             natural_motion = NaturalGestureMotionEngine.evaluate(
                 natural_sample_time,
@@ -350,6 +403,68 @@ class UnifiedPersonalityBodyLanguageEngine:
                         "Invalid emotional gesture multiplier"
                     )
 
+        if (
+            os.getenv(
+                "TOONFORGE_NATURAL_MOVEMENT_ASYMMETRY", "0"
+            ) == "1"
+            and self.profile.enabled("gestures")
+        ):
+            from natural_movement_asymmetry_engine import (
+                NaturalMovementAsymmetryEngine
+            )
+
+            asymmetry_progress = (
+                natural_motion["progress"]
+                if natural_motion is not None
+                else active_time / duration
+            )
+
+            style = dict(style)
+
+            style["weights"] = NaturalMovementAsymmetryEngine.evaluate(
+                weights=style["weights"],
+                progress=asymmetry_progress,
+                personality=self.profile.type,
+                gesture=mapping["selected_gesture"],
+                role=role,
+                strength=strength
+            )
+
+            style["effective_weights"] = {
+                side: weight * style["gesture_strength"]
+                for side, weight in style["weights"].items()
+            }
+
+        emphasis = {
+            "shoulder": 1.0,
+            "elbow": 1.0,
+            "wrist": 1.0,
+            "torso": 1.0
+        }
+
+        if (
+            os.getenv(
+                "TOONFORGE_EMOTIONAL_MOVEMENT_EMPHASIS", "0"
+            ) == "1"
+            and emotional_enabled
+        ):
+            from emotional_movement_emphasis_engine import (
+                EmotionalMovementEmphasisEngine
+            )
+
+            emphasis_progress = (
+                natural_motion["progress"]
+                if natural_motion is not None
+                else active_time / duration
+            )
+
+            emphasis = EmotionalMovementEmphasisEngine.evaluate(
+                progress=emphasis_progress,
+                emotion_profile=emotion_profile,
+                role=role,
+                strength=strength
+            )
+
         rotations = {}
 
         for key, controller in (
@@ -414,6 +529,7 @@ class UnifiedPersonalityBodyLanguageEngine:
                         * scale
                         * emotional_weight
                         * state["envelope"]
+                        * emphasis[joint]
                         for value in offsets[key]
                     ),
                     profile=emotion_profile
@@ -457,7 +573,9 @@ class UnifiedPersonalityBodyLanguageEngine:
                         -limit,
                         min(
                             limit,
-                            value * emotion_profile["torso_expression"]
+                            value
+                            * emotion_profile["torso_expression"]
+                            * emphasis["torso"]
                         )
                     )
                     for value, limit in zip(
