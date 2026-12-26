@@ -25,6 +25,23 @@ def generate_production_audio(config):
 
     validate_story(story, config.language)
 
+    from character_voice_personality_engine import (
+        CharacterVoicePersonalityEngine
+    )
+
+    voice_personalities = (
+        CharacterVoicePersonalityEngine.resolve_cast(
+            story.get("cast")
+        )
+    )
+
+    voice_dialogue = (
+        CharacterVoicePersonalityEngine.prepare_dialogue(
+            story["dialogue"],
+            story.get("cast")
+        )
+    )
+
     custom_voices = resolve_manual_voices(
         story,
         config.language,
@@ -190,7 +207,7 @@ def generate_production_audio(config):
             else:
 
                 manifest = engine.generate_audio(
-                    story["dialogue"],
+                    voice_dialogue,
                     config.audio,
                     enhance=config.expressive
                 )
@@ -198,10 +215,47 @@ def generate_production_audio(config):
     else:
 
         manifest = engine.generate_audio(
-            story["dialogue"],
+            voice_dialogue,
             config.audio,
             enhance=config.expressive
         )
+
+    import os
+
+    manifest["emotional_voice"] = {
+        "enabled": (
+            actual_backend == "piper"
+            and os.getenv(
+                "TOONFORGE_EMOTIONAL_VOICE", "0"
+            ) == "1"
+        ),
+        "profile_version": 1,
+        "backend": actual_backend
+    }
+
+    print(
+        "EMOTIONAL PIPER VOICE ENABLED:",
+        manifest["emotional_voice"]["enabled"]
+    )
+
+    manifest["personality_voice"] = {
+        "enabled": (
+            actual_backend == "piper"
+            and os.getenv(
+                "TOONFORGE_PERSONALITY_VOICE", "0"
+            ) == "1"
+        ),
+        "profile_version": 1,
+        "backend": actual_backend,
+        "personalities": voice_personalities
+    }
+
+    print(
+        "PERSONALITY VOICE ENABLED:",
+        manifest["personality_voice"]["enabled"]
+    )
+
+    print("VOICE PERSONALITIES:", voice_personalities)
 
     manifest["audio_enhancements"] = config.expressive
     manifest["requested_voice_backend"] = requested_backend

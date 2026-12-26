@@ -81,7 +81,13 @@ def validate_tools():
 # SPEECH GENERATION
 # =====================================
 
-def generate_speech(text, speaker, destination):
+def generate_speech(
+    text,
+    speaker,
+    destination,
+    emotion="neutral",
+    personality="neutral"
+):
 
     from piper import PiperVoice
 
@@ -103,7 +109,51 @@ def generate_speech(text, speaker, destination):
     voice = VOICE_CACHE[model]
 
     with wave.open(str(destination), "wb") as wav:
-        voice.synthesize_wav(text.strip(), wav)
+        import os
+
+        from piper_emotional_synthesis_engine import (
+            PiperEmotionalSynthesisEngine
+        )
+
+        emotional_enabled = os.getenv(
+            "TOONFORGE_EMOTIONAL_VOICE", "0"
+        ) == "1"
+
+        personality_enabled = os.getenv(
+            "TOONFORGE_PERSONALITY_VOICE", "0"
+        ) == "1"
+
+        synthesis_config = (
+            PiperEmotionalSynthesisEngine.build_config(
+                voice,
+                emotion=emotion,
+                enabled=emotional_enabled,
+                personality=personality,
+                personality_enabled=personality_enabled
+            )
+        )
+
+        if synthesis_config is None:
+
+            voice.synthesize_wav(text.strip(), wav)
+
+        else:
+
+            voice.synthesize_wav(
+                text.strip(),
+                wav,
+                syn_config=synthesis_config
+            )
+
+            print(
+                "UNIFIED VOICE:",
+                emotion,
+                "| PERSONALITY:", personality,
+                "| PERSONALITY ENABLED:", personality_enabled,
+                "| LENGTH:", synthesis_config.length_scale,
+                "| NOISE:", synthesis_config.noise_scale,
+                "| WIDTH:", synthesis_config.noise_w_scale
+            )
 
     with wave.open(str(destination), "rb") as wav:
         if wav.getnframes() == 0:
@@ -229,7 +279,13 @@ def process_line(index, line, folder, ffmpeg, speech_folder=None, enhance=False)
     cuefile = folder / f"line_{index}.json"
 
     if speech_folder is None:
-        generate_speech(text, speaker, raw)
+        generate_speech(
+            text,
+            speaker,
+            raw,
+            emotion=line.get("emotion", "neutral"),
+            personality=line.get("voice_personality", "neutral")
+        )
     else:
         from shutil import copy2
         speech_file = Path(speech_folder) / f"line_{index}_raw.wav"
