@@ -92,7 +92,11 @@ SCHEMA = {
 # STORY VALIDATION
 # ===================================
 
-def validate_story(story, language):
+def validate_story(story, language, hindi_hinglish=None):
+
+    if hindi_hinglish is not None and type(hindi_hinglish) is not bool:
+        raise ValueError("Invalid Hindi and Hinglish configuration")
+
 
     if not isinstance(story, dict):
         raise ValueError("Invalid story")
@@ -164,9 +168,15 @@ def validate_story(story, language):
 
                 import os
 
-                if os.getenv(
-                    "TOONFORGE_HINDI_HINGLISH_SPEECH", "0"
-                ) != "1":
+                hinglish_enabled = (
+                    os.getenv(
+                        "TOONFORGE_HINDI_HINGLISH_SPEECH", "0"
+                    ) == "1"
+                    if hindi_hinglish is None
+                    else hindi_hinglish
+                )
+
+                if not hinglish_enabled:
 
                     raise ValueError(
                         "Hindi dialogue must use Devanagari"

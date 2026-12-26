@@ -9,7 +9,12 @@ ROOT = Path(__file__).resolve().parents[2]
 SUBMISSIONS = ROOT / "outputs" / "studio_submissions"
 
 
-def validate_submission(episode, story, language="en"):
+def validate_submission(
+    episode,
+    story,
+    language="en",
+    hindi_hinglish=None
+):
 
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", episode):
         raise ValueError("Invalid episode ID")
@@ -53,14 +58,29 @@ def validate_submission(episode, story, language="en"):
 
     from manual_story_engine import validate_manual_story
 
-    validate_manual_story(story, language)
+    validate_manual_story(
+        story,
+        language,
+        hindi_hinglish=hindi_hinglish
+    )
 
     return True
 
 
-def save_submission(episode, story, destination_root=None, language="en"):
+def save_submission(
+    episode,
+    story,
+    destination_root=None,
+    language="en",
+    hindi_hinglish=None
+):
 
-    validate_submission(episode, story, language)
+    validate_submission(
+        episode,
+        story,
+        language,
+        hindi_hinglish=hindi_hinglish
+    )
 
     base = (
         Path(destination_root)

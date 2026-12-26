@@ -20,7 +20,8 @@ def build_resume_request(
     threads=8,
     model="qwen2.5:7b",
     episodes_root=None,
-    subtitle_style="viral"
+    subtitle_style="viral",
+    advanced_voice=None
 ):
 
     checkpoint = read_checkpoint(
@@ -74,7 +75,8 @@ def build_resume_request(
         voice_backend=voice_backend,
         threads=threads,
         model=model,
-        subtitle_style=subtitle_style
+        subtitle_style=subtitle_style,
+        advanced_voice=advanced_voice
     )
 
     request["recovery_stage"] = (

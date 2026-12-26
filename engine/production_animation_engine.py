@@ -326,6 +326,29 @@ def build_production_animation(
         speech_intensity_profile=speech_intensity_profile
     )
 
+    report["emotional_lipsync"] = {
+        "enabled": speech_intensity_profile is not None,
+        "profile_version": 1,
+        "speech_intensity_analyzed": speech_intensity_profile is not None,
+        "speech_intensity_frames": (
+            speech_intensity_profile["total_frames"]
+            if speech_intensity_profile is not None else 0
+        ),
+        "sample_rate": (
+            speech_intensity_profile["sample_rate"]
+            if speech_intensity_profile is not None else None
+        ),
+        "audio_source": (
+            str(speech_path)
+            if speech_intensity_profile is not None else None
+        )
+    }
+
+    print(
+        "EMOTIONAL LIP-SYNC ENABLED:",
+        report["emotional_lipsync"]["enabled"]
+    )
+
     audit_gestures(scene, actors, "01_base")
 
     report["base_spacing"] = verify_spacing(

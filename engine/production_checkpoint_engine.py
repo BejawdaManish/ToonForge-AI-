@@ -353,6 +353,84 @@ def initialize_checkpoint(config, checkpoint):
     return checkpoint
 
 
+def protect_advanced_voice_configuration(
+    config,
+    checkpoint,
+    requested=None,
+    existing=False
+):
+
+    from advanced_voice_config import AdvancedVoiceConfig
+
+    if requested is not None:
+
+        requested = AdvancedVoiceConfig.resolve(
+            requested,
+            config.language
+        )
+
+    saved = checkpoint.get("advanced_voice")
+
+    if saved is not None:
+
+        if checkpoint.get("advanced_voice_version") != AdvancedVoiceConfig.PROFILE_VERSION:
+            raise RuntimeError(
+                "Unsupported advanced voice checkpoint version"
+            )
+
+        if checkpoint.get("advanced_voice_language") != config.language:
+            raise RuntimeError(
+                "Advanced voice checkpoint language mismatch"
+            )
+
+        if checkpoint.get("advanced_voice_backend") != config.voice_backend:
+            raise RuntimeError(
+                "Advanced voice checkpoint backend mismatch"
+            )
+
+        saved = AdvancedVoiceConfig.validate(saved)
+
+        if requested is not None and requested != saved:
+
+            raise RuntimeError(
+                "Advanced voice configuration mismatch. "
+                "Resume using the original settings "
+                "or create a new episode."
+            )
+
+        return saved
+
+    if existing:
+
+        if requested is not None:
+
+            raise RuntimeError(
+                "Legacy checkpoint has no verified advanced "
+                "voice configuration. Create a new episode "
+                "to use explicit advanced voice settings."
+            )
+
+        return None
+
+    settings = AdvancedVoiceConfig.resolve(
+        requested
+        if requested is not None
+        else AdvancedVoiceConfig.from_environment(),
+        config.language
+    )
+
+    checkpoint["advanced_voice"] = settings
+
+    checkpoint["advanced_voice_version"] = (
+        AdvancedVoiceConfig.PROFILE_VERSION
+    )
+
+    checkpoint["advanced_voice_language"] = config.language
+    checkpoint["advanced_voice_backend"] = config.voice_backend
+
+    return settings
+
+
 def run_pipeline(
     config,
     prompt=None,
@@ -367,6 +445,60 @@ def run_pipeline(
     config.prepare()
 
     checkpoint = load_checkpoint(config)
+
+    import os
+
+    from advanced_voice_config import AdvancedVoiceConfig
+
+    explicit = os.getenv(
+        "TOONFORGE_ADVANCED_VOICE_EXPLICIT"
+    ) == "1"
+
+    requested = (
+        AdvancedVoiceConfig.from_environment()
+        if explicit
+        else None
+    )
+
+    existing = (
+        config.reports / "checkpoint.json"
+    ).is_file()
+
+    if adopt_existing and not existing:
+
+        if explicit:
+            raise RuntimeError(
+                "Cannot verify advanced voice settings "
+                "for adopted production artifacts"
+            )
+
+        settings = None
+
+    else:
+
+        settings = protect_advanced_voice_configuration(
+            config,
+            checkpoint,
+            requested=requested,
+            existing=existing
+        )
+
+    if settings is not None:
+
+        environment = AdvancedVoiceConfig.production_environment(
+            settings,
+            config.language
+        )
+
+        for variable in AdvancedVoiceConfig.FEATURES.values():
+
+            os.environ[variable] = environment[variable]
+
+        print("ADVANCED VOICE CHECKPOINT: VERIFIED")
+
+    else:
+
+        print("ADVANCED VOICE CHECKPOINT: LEGACY")
 
     repair_protected = validate_repair_guard(
         config,

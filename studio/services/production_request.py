@@ -15,6 +15,7 @@ if ENGINE not in sys.path:
     sys.path.insert(0, ENGINE)
 
 from production_config import ProductionConfig
+from advanced_voice_config import AdvancedVoiceConfig
 from manual_cast_engine import resolve_manual_cast
 from manual_voice_engine import resolve_manual_voices
 from character_library_engine import load_library
@@ -28,10 +29,18 @@ def build_production_request(
     voice_backend="piper",
     threads=8,
     model="qwen2.5:7b",
-    subtitle_style="viral"
+    subtitle_style="viral",
+    advanced_voice=None
 ):
 
     story = deepcopy(story)
+
+    if advanced_voice is not None:
+
+        advanced_voice = AdvancedVoiceConfig.resolve(
+            advanced_voice,
+            language
+        )
 
     config = ProductionConfig(
         episode_id=episode,
@@ -46,7 +55,12 @@ def build_production_request(
     validate_submission(
         episode,
         story,
-        language
+        language,
+        hindi_hinglish=(
+            advanced_voice["hindi_hinglish"]
+            if advanced_voice is not None
+            else None
+        )
     )
 
     if casting["language"] != language:
@@ -95,6 +109,7 @@ def build_production_request(
         "vertical": True,
         "fps": config.fps,
         "resolution": list(config.resolution),
+        "advanced_voice": advanced_voice,
         "story": story
     }
 
@@ -106,14 +121,28 @@ def build_production_command(
 
     episode = request["episode"]
 
+    advanced_voice = request.get("advanced_voice")
+
+    if advanced_voice is not None:
+
+        advanced_voice = AdvancedVoiceConfig.resolve(
+            advanced_voice,
+            request["language"]
+        )
+
     story_path = save_submission(
         episode,
         request["story"],
         destination_root=destination_root,
-        language=request["language"]
+        language=request["language"],
+        hindi_hinglish=(
+            advanced_voice["hindi_hinglish"]
+            if advanced_voice is not None
+            else None
+        )
     )
 
-    return [
+    command = [
         sys.executable,
         "-u",
         str(ROOT / "production_main.py"),
@@ -127,3 +156,13 @@ def build_production_command(
         "--vertical",
         "--subtitle-style", request.get("subtitle_style", "viral")
     ]
+
+
+    if advanced_voice is not None:
+
+        command.extend([
+            "--advanced-voice",
+            AdvancedVoiceConfig.serialize(advanced_voice)
+        ])
+
+    return command

@@ -4,6 +4,7 @@ from components.dialogue_editor import render_story_editor
 from components.ai_story_editor import render_ai_story_generator
 from components.casting_editor import render_casting_editor
 from components.production_panel import render_production_panel
+from components.advanced_voice_panel import render_advanced_voice_settings
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -122,6 +123,16 @@ elif page == "Create Video":
             "Voice Backend",
             ["Piper", "Indic Parler"]
         )
+
+    st.divider()
+
+    advanced_voice = render_advanced_voice_settings(
+        language={"English": "en", "Hindi": "hi"}[language],
+        backend={
+            "Piper": "piper",
+            "Indic Parler": "indic-parler"
+        }[voice]
+    )
 
     st.divider()
 
@@ -303,7 +314,8 @@ elif page == "Create Video":
             }[voice],
             threads=threads,
             model=model,
-            subtitle_style=subtitle_style
+            subtitle_style=subtitle_style,
+            advanced_voice=advanced_voice
         )
 
     else:

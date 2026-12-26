@@ -6,6 +6,9 @@ from services.production_recovery import (
 )
 
 
+from advanced_voice_config import AdvancedVoiceConfig
+
+
 def get_original_settings(command):
 
     def read_argument(name):
@@ -18,6 +21,13 @@ def get_original_settings(command):
         return command[command.index(name) + 1]
 
     return {
+        "advanced_voice": (
+            AdvancedVoiceConfig.deserialize(
+                read_argument("--advanced-voice")
+            )
+            if "--advanced-voice" in command
+            else None
+        ),
         "episode": read_argument("--episode"),
         "language": read_argument("--language"),
         "voice_backend": read_argument("--voice-backend"),

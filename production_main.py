@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "engine"))
 
 from production_config import ProductionConfig
+from advanced_voice_config import AdvancedVoiceConfig
 from production_storage_engine import cleanup_render_frames
 
 from production_checkpoint_engine import (
@@ -323,7 +324,53 @@ def main():
         default="viral"
     )
 
+    parser.add_argument(
+        "--advanced-voice",
+        default=None,
+        help="Serialized advanced voice feature configuration"
+    )
+
     args = parser.parse_args()
+
+    import os
+
+    os.environ.pop(
+        "TOONFORGE_ADVANCED_VOICE_EXPLICIT",
+        None
+    )
+
+    if args.advanced_voice is not None:
+
+        os.environ["TOONFORGE_ADVANCED_VOICE_EXPLICIT"] = "1"
+
+
+        import os
+
+        try:
+            settings = AdvancedVoiceConfig.deserialize(
+                args.advanced_voice
+            )
+
+            environment = AdvancedVoiceConfig.production_environment(
+                settings,
+                language=args.language
+            )
+
+        except (ValueError, TypeError) as error:
+            parser.error(str(error))
+
+        for variable in AdvancedVoiceConfig.FEATURES.values():
+            os.environ[variable] = environment[variable]
+
+        print("=" * 60)
+        print("ADVANCED VOICE CONFIGURATION")
+        print("=" * 60)
+
+        for feature, variable in AdvancedVoiceConfig.FEATURES.items():
+            print(feature.upper(), ":", environment[variable] == "1")
+
+        print("ADVANCED VOICE ROUTING: PASSED")
+
 
     config = ProductionConfig(
         episode_id=args.episode,

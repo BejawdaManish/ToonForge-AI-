@@ -23,9 +23,13 @@ def load_manual_story(path, language="en"):
     return story
 
 
-def validate_manual_story(story, language):
+def validate_manual_story(story, language, hindi_hinglish=None):
 
-    validate_story(story, language)
+    validate_story(
+        story,
+        language,
+        hindi_hinglish=hindi_hinglish
+    )
 
     if len(story["dialogue"]) != 6:
         raise ValueError(

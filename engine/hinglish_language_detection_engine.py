@@ -1,4 +1,4 @@
-﻿import re
+import re
 import unicodedata
 
 
@@ -26,6 +26,44 @@ class HinglishLanguageDetectionEngine:
         batao dekho suno
         samajh madad dhanyavaad
         shukriya maaf
+        ji aaya aaye aayi
+        launga laaunga laungi laaungi
+        jaunga jaaunga jaungi jaaungi
+        karunga karungi karenge
+        mila mili mile
+        lekar leke
+        dena lena diya liya
+        lana laana laya laaye
+        jaana jaakar
+        aakar aake
+        padhna padhai padho
+        likhna likho likha
+        bolna bolo bola
+        kehna kaha kahi
+        samajhna samjha samjhi
+        poochna puchna poocha
+        ruko rukna ruk
+        dekha dekhna
+        suna sunna
+        khana peena
+        ghar dost dosti
+        sach jhooth
+        galti galat sahi
+        zaroor bilkul
+        thoda thodi zyada
+        pehle baad dobara
+        ab tab jab
+        yahan yahaan wahan wahaan
+        andar bahar upar neeche
+        apna apni apne
+        sab sabhi kuch
+        koi koyi
+        kyunki isliye
+        chalo chale chali
+        hoga hogi honge
+        sakta sakti sakte
+        paunga paungi
+        chuka chuki chuke
     """.split())
 
     AMBIGUOUS_WORDS = frozenset({
@@ -57,6 +95,17 @@ class HinglishLanguageDetectionEngine:
         time late traffic bus
         interview result marks
         yes okay fine great
+        sir madam maam
+        principal classroom
+        lesson question answer
+        book notebook pen pencil
+        assignment attendance
+        exam test teacher
+        breakfast lunch dinner
+        friend family
+        manager employee
+        work task deadline
+        train station ticket
     """.split())
 
     TOKEN_PATTERN = re.compile(

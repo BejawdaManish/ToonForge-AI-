@@ -263,7 +263,8 @@ def render_production_panel(
     backend,
     threads,
     model,
-    subtitle_style="viral"
+    subtitle_style="viral",
+    advanced_voice=None
 ):
 
     st.divider()
@@ -290,7 +291,8 @@ def render_production_panel(
                 voice_backend=backend,
                 threads=threads,
                 model=model,
-                subtitle_style=subtitle_style
+                subtitle_style=subtitle_style,
+                advanced_voice=advanced_voice
             )
 
         except (ValueError, RuntimeError, KeyError) as error:
