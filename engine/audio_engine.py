@@ -422,11 +422,36 @@ def generate_audio(dialogue, folder, speech_folder=None, enhance=False):
 
             from audio_enhancement_engine import dialogue_pause
 
-            pause = dialogue_pause(
-                line,
-                index,
-                len(dialogue)
-            )
+            import os
+
+            natural_rhythm = os.getenv(
+                "TOONFORGE_NATURAL_SPEECH_RHYTHM", "0"
+            ) == "1"
+
+            if natural_rhythm:
+
+                from conversational_pause_engine import (
+                    ConversationalPauseEngine
+                )
+
+                pause = ConversationalPauseEngine.evaluate(
+                    dialogue,
+                    index
+                )
+
+                print(
+                    "NATURAL SPEECH PAUSE:",
+                    index + 1,
+                    "| SECONDS:", pause
+                )
+
+            else:
+
+                pause = dialogue_pause(
+                    line,
+                    index,
+                    len(dialogue)
+                )
 
             current_gap = round(pause * SAMPLE_RATE)
 

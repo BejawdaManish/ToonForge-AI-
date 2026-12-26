@@ -257,6 +257,22 @@ def generate_production_audio(config):
 
     print("VOICE PERSONALITIES:", voice_personalities)
 
+    manifest["natural_speech_rhythm"] = {
+        "enabled": (
+            config.expressive
+            and os.getenv(
+                "TOONFORGE_NATURAL_SPEECH_RHYTHM", "0"
+            ) == "1"
+        ),
+        "profile_version": 1,
+        "backend": actual_backend
+    }
+
+    print(
+        "NATURAL SPEECH RHYTHM ENABLED:",
+        manifest["natural_speech_rhythm"]["enabled"]
+    )
+
     manifest["audio_enhancements"] = config.expressive
     manifest["requested_voice_backend"] = requested_backend
     manifest["voice_backend"] = actual_backend
