@@ -108,7 +108,8 @@ def animate_personality(
     natural_body_language=False,
     actor=None,
     emotion_gestures=False,
-    emotion_actors=None
+    emotion_actors=None,
+    speech_intensity_profile=None
 ):
 
     if type(emotion_gestures) is not bool:
@@ -373,10 +374,21 @@ def animate_personality(
 
     blink_offset = 0.0 if speaker == "A" else 0.65
 
+    from emotional_lipsync_config import EmotionalLipSyncConfig
+
+    emotional_lipsync = EmotionalLipSyncConfig.enabled()
+
+    from audio_speech_intensity_engine import (
+        AudioSpeechIntensityEngine
+    )
+
     expressive_lipsync = (
-        os.environ.get(
-            "TOONFORGE_EXPRESSIVE_LIPSYNC", "0"
-        ) == "1"
+        (
+            os.environ.get(
+                "TOONFORGE_EXPRESSIVE_LIPSYNC", "0"
+            ) == "1"
+            or emotional_lipsync
+        )
         and profile.enabled("lip_sync")
     )
 
@@ -485,7 +497,10 @@ def animate_personality(
         if expressive_lipsync:
 
             base_pose = get_speaker_pose(
-                cues, speaker, t
+                cues,
+                speaker,
+                t,
+                adaptive=emotional_lipsync
             )
 
             speaking_now = any(
@@ -504,8 +519,34 @@ def animate_personality(
                     max(0.0, profile.facial_intensity)
                 ),
                 speaking=speaking_now,
-                phase_offset=blink_offset
+                phase_offset=blink_offset,
+                audio_intensity=(
+                    AudioSpeechIntensityEngine.sample(
+                        speech_intensity_profile, t
+                    )
+                    if emotional_lipsync
+                    and speaking_now
+                    and speech_intensity_profile is not None
+                    else None
+                ),
+                emotional_lipsync=emotional_lipsync
             )
+
+            if emotional_lipsync:
+
+                from speech_pause_protection_engine import (
+                    SpeechPauseProtectionEngine
+                )
+
+                expressive_pose = SpeechPauseProtectionEngine.evaluate(
+                    pose=expressive_pose,
+                    cues=cues,
+                    timeline=timeline,
+                    speaker=speaker,
+                    time=t,
+                    personality=profile.type,
+                    emotion=emotion
+                )
 
             apply_mouth(
                 mouth_rig,

@@ -282,6 +282,35 @@ def build_production_animation(
 
     print("STAGE 2: NATURAL BODY LANGUAGE")
 
+
+    from pathlib import Path
+    from emotional_lipsync_config import EmotionalLipSyncConfig
+    from audio_speech_intensity_engine import AudioSpeechIntensityEngine
+
+    speech_intensity_profile = None
+
+    if EmotionalLipSyncConfig.enabled():
+
+        speech_path = Path(audio_path).parent / "conversation.wav"
+
+        if not speech_path.is_file():
+            raise FileNotFoundError(speech_path)
+
+        speech_intensity_profile = AudioSpeechIntensityEngine.analyze(
+            speech_path,
+            fps=manifest["fps"]
+        )
+
+        if speech_intensity_profile["total_frames"] != manifest["total_frames"]:
+            raise RuntimeError("Speech intensity frame mismatch")
+
+        if speech_intensity_profile["sample_rate"] != manifest["sample_rate"]:
+            raise RuntimeError("Speech intensity sample rate mismatch")
+
+        print("SPEECH INTENSITY SOURCE:", speech_path)
+        print("SPEECH INTENSITY FRAMES:", speech_intensity_profile["total_frames"])
+        print("SPEECH ENERGY ANALYSIS: PASSED")
+
     report["animation"] = animate_multi_character(
         scene,
         actors,
@@ -293,7 +322,8 @@ def build_production_animation(
         natural_body_language=True,
         emotion_gestures=(
             EmotionalAnimationConfig().enabled("gestures")
-        )
+        ),
+        speech_intensity_profile=speech_intensity_profile
     )
 
     audit_gestures(scene, actors, "01_base")

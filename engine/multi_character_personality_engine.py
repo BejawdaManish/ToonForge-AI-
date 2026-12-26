@@ -87,7 +87,8 @@ def animate_multi_character(
     natural_pose=False,
     smooth_transitions=False,
     natural_body_language=False,
-    emotion_gestures=False
+    emotion_gestures=False,
+    speech_intensity_profile=None
 ):
 
     if type(emotion_gestures) is not bool:
@@ -261,7 +262,8 @@ def animate_multi_character(
             natural_body_language=natural_body_language,
             actor=actor,
             emotion_gestures=emotion_gestures,
-            emotion_actors=emotion_actors
+            emotion_actors=emotion_actors,
+            speech_intensity_profile=speech_intensity_profile
         )
 
         if natural_body_language:
@@ -370,8 +372,17 @@ def animate_multi_character(
 
             mouth = actor["mouth_rig"]["controller"]
 
+            from emotional_lipsync_config import EmotionalLipSyncConfig
+
+            emotional_lipsync = EmotionalLipSyncConfig.enabled()
+
             expected = (
-                get_speaker_pose(cues, actor_id, t)
+                get_speaker_pose(
+                    cues,
+                    actor_id,
+                    t,
+                    adaptive=emotional_lipsync
+                )
                 if actor["profile"].enabled("lip_sync")
                 else (1.0, 1.0)
             )
@@ -385,6 +396,10 @@ def animate_multi_character(
             expressive_targets = expressive_mouth_targets[
                 actor_id
             ]
+
+            if emotional_lipsync and not speaking_now:
+                if actor["profile"].enabled("lip_sync"):
+                    expected = (0.80, 0.10)
 
             if expressive_targets:
 
@@ -402,7 +417,11 @@ def animate_multi_character(
 
                         raise RuntimeError(
                             f"Protected mouth pose changed: "
-                            f"{actor_id}: {frame}"
+                            f"{actor_id}: frame={frame}, "
+                            f"time={t:.6f}, "
+                            f"speaking={speaking_now}, "
+                            f"expected={expected}, "
+                            f"expressive={expressive_expected}"
                         )
 
                 else:

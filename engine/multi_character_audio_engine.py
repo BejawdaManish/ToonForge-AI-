@@ -10,6 +10,8 @@ from dialogue_sync_engine import (
     get_shape
 )
 
+from emotional_lipsync_config import EmotionalLipSyncConfig
+
 TOLERANCE = 0.0001
 AUDIO_NAME = "ToonForge_Conversation"
 
@@ -285,7 +287,13 @@ def verify_shared_playback(
                 expected = get_speaker_pose(
                     cues,
                     actor_id,
-                    t
+                    t,
+                    adaptive=(
+                        EmotionalLipSyncConfig.enabled()
+                        and bool(actor.get(
+                            "expressive_mouth_expected", {}
+                        ))
+                    )
                 )
 
             else:
@@ -316,7 +324,10 @@ def verify_shared_playback(
 
                         raise RuntimeError(
                             f"Protected mouth pose changed: "
-                            f"{actor_id}, frame={frame}"
+                            f"{actor_id}, frame={frame}, "
+                            f"time={t:.6f}, "
+                            f"expected={expected}, "
+                            f"expressive={expressive_expected}"
                         )
 
                 else:

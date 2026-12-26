@@ -142,7 +142,26 @@ def load_audio_data(mode):
 # SPEAKER-SPECIFIC MOUTH POSES
 # =====================================
 
-def get_speaker_pose(cues, speaker, time):
+def get_speaker_pose(
+    cues,
+    speaker,
+    time,
+    adaptive=False
+):
+
+    if adaptive:
+
+        from adaptive_dialogue_pose_engine import (
+            AdaptiveDialoguePoseEngine
+        )
+
+        return AdaptiveDialoguePoseEngine.evaluate(
+            cues,
+            speaker,
+            time,
+            get_shape
+        )
+
 
     for index, cue in enumerate(cues):
 
