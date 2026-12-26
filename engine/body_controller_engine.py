@@ -118,6 +118,24 @@ def build_body_controllers(scene, rig, actor=None):
             size=0.25
         )
 
+        # Align new body controllers with the actor's
+        # coordinate system while preserving the world pivot.
+        from mathutils import Matrix
+
+        bpy.context.view_layer.update()
+
+        controller.parent = parent
+        controller.matrix_parent_inverse = Matrix.Identity(4)
+
+        controller.location = (
+            parent.matrix_world.inverted() @ pivot
+        )
+
+        controller.rotation_euler = (0.0, 0.0, 0.0)
+        controller.scale = (1.0, 1.0, 1.0)
+
+        bpy.context.view_layer.update()
+
         if actor:
 
             collection = actor["collection"]
@@ -153,11 +171,39 @@ def build_body_controllers(scene, rig, actor=None):
     for name in groups["torso"]:
         attach(objects[name], torso)
 
+    # Preserve existing animation axes and local channels
+    # when inserting the torso into the controller hierarchy.
+    def attach_animation_controller(obj, parent):
+
+        bpy.context.view_layer.update()
+
+        world = obj.matrix_world.copy()
+        basis = obj.matrix_basis.copy()
+
+        obj.parent = parent
+
+        obj.matrix_parent_inverse = (
+            parent.matrix_world.inverted()
+            @ world
+            @ basis.inverted()
+        )
+
+        obj.matrix_basis = basis
+
+        bpy.context.view_layer.update()
+
+        error = matrix_error(world, obj.matrix_world)
+
+        if error > TOLERANCE:
+            raise RuntimeError(
+                f"Controller transform changed: {obj.name}: {error}"
+            )
+
     # Upper-body controllers inherit torso movement.
-    attach(rig["head"], torso)
+    attach_animation_controller(rig["head"], torso)
 
     for shoulder in rig["arms"].values():
-        attach(shoulder, torso)
+        attach_animation_controller(shoulder, torso)
 
     # Legs and shoes remain attached to root.
 

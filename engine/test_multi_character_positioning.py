@@ -1,4 +1,4 @@
-﻿import bpy
+import bpy
 import sys
 import json
 import time
@@ -183,6 +183,63 @@ for actor in actors:
     position_tests += 1
 
     print("CUSTOM POSITION PASSED:", actor["actor_id"])
+
+# Verify conversational placement.
+
+import math
+
+conversational_tests = 0
+
+for count in (2, 3, 4):
+
+    selected = actors[:count]
+
+    arrange_line(
+        selected,
+        gap=0.6,
+        conversational=True,
+        inward_yaw=35.0
+    )
+
+    center_index = (count - 1) / 2.0
+
+    for index, actor in enumerate(selected):
+
+        expected_yaw = (
+            (center_index - index)
+            / center_index
+            * 35.0
+        )
+
+        actual_yaw = math.degrees(
+            actor["rig"]["root"].rotation_euler.z
+        )
+
+        assert abs(actual_yaw - expected_yaw) < TOLERANCE
+
+        bounds = actor_bounds(actor)
+
+        assert abs(bounds["minimum"].z) < TOLERANCE
+
+    bounds = [actor_bounds(actor) for actor in selected]
+
+    for left, right in zip(bounds, bounds[1:]):
+
+        gap = right["minimum"].x - left["maximum"].x
+
+        assert abs(gap - 0.6) < TOLERANCE
+
+    assert abs(
+        (bounds[0]["minimum"].x + bounds[-1]["maximum"].x) / 2
+    ) < TOLERANCE
+
+    assert not detect_overlaps(selected)
+
+    conversational_tests += 1
+
+    print("CONVERSATIONAL PLACEMENT PASSED:", count, "ACTORS")
+
+print("CONVERSATIONAL TESTS:", conversational_tests)
 
 # Create final centered layout.
 

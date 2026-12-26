@@ -703,6 +703,18 @@ def animate_personality(
                     "emotion_profile": emotional_profile
                 }
 
+                if (
+                    actor is not None
+                    and body_state["role"] == "speaker"
+                    and os.getenv(
+                        "TOONFORGE_INTERACTION_GESTURES", "0"
+                    ) == "1"
+                ):
+
+                    settings["preferred_side"] = actor.get(
+                        "interaction_gesture_side", "right"
+                    )
+
                 initial = body_engine.evaluate(
                     body_state["dialogue"],
                     0.0,

@@ -1,4 +1,7 @@
-﻿import math
+import math
+import os
+
+from listener_context_engine import ListenerContextEngine
 
 from unified_natural_reaction_engine import (
     UnifiedNaturalReactionEngine
@@ -55,15 +58,44 @@ class ProductionNaturalReactionEngine:
                 line.get("emotion", "neutral")
             ).lower()
 
+            motion = LISTENER_REACTIONS.get(
+                emotion, "listen_neutral"
+            )
+
+            reaction_strength = self.profile.reaction_intensity
+
+            if os.getenv(
+                "TOONFORGE_COORDINATED_LISTENER_REACTIONS", "0"
+            ) == "1":
+
+                dialogue = line.get(
+                    "text", line.get("dialogue", "")
+                )
+
+                if isinstance(dialogue, str) and dialogue.strip():
+
+                    context = ListenerContextEngine.evaluate(
+                        dialogue,
+                        emotion=(
+                            emotion
+                            if emotion in ListenerContextEngine.EMOTIONS
+                            else "neutral"
+                        )
+                    )
+
+                    motion = context["head_motion"]
+
+                    reaction_strength *= (
+                        0.75 + 0.25 * context["strength"]
+                    )
+
             self.segments.append({
+                "reaction_strength": reaction_strength,
                 "speaker": line["speaker"],
                 "start": start,
                 "end": end,
                 "emotion": emotion,
-                "motion": LISTENER_REACTIONS.get(
-                    emotion,
-                    "listen_neutral"
-                )
+                "motion": motion
             })
 
         self.segments.sort(
@@ -120,5 +152,5 @@ class ProductionNaturalReactionEngine:
                 if self.emotional_enabled
                 else "neutral"
             ),
-            strength=self.profile.reaction_intensity
+            strength=segment["reaction_strength"]
         )

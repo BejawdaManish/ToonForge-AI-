@@ -1,4 +1,5 @@
 import math
+import os
 
 from world_space_orientation_engine import (
     WorldSpaceOrientationEngine
@@ -75,9 +76,20 @@ class PersonalityOrientationEngine:
             min(1.0, attention_strength)
         )
 
+        role_weight = self.ROLE_WEIGHTS[role]
+
+        if (
+            os.getenv(
+                "TOONFORGE_SPEAKER_BODY_ORIENTATION",
+                "0"
+            ) == "1"
+            and role == "speaker"
+        ):
+            role_weight = 0.85
+
         strength = min(
             1.0,
-            self.ROLE_WEIGHTS[role]
+            role_weight
             * self.EMOTION_WEIGHTS.get(emotion, 1.0)
             * attention_strength
         )

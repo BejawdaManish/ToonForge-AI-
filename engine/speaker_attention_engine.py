@@ -1,4 +1,5 @@
 import math
+import os
 
 from speaker_transition_engine import SpeakerTransitionEngine
 
@@ -83,8 +84,27 @@ class SpeakerAttentionEngine:
         weights = self.evaluate_weights(time)
 
         # Prevent characters from targeting themselves.
-        weights[None] += weights[actor_id]
+        self_weight = weights[actor_id]
         weights[actor_id] = 0.0
+
+        if (
+            os.getenv(
+                "TOONFORGE_MUTUAL_CONVERSATIONAL_ATTENTION",
+                "0"
+            ) == "1"
+        ):
+            others = [
+                other_id
+                for other_id in self.engine.actor_ids
+                if other_id != actor_id
+            ]
+
+            share = self_weight / len(others)
+
+            for other_id in others:
+                weights[other_id] += share
+        else:
+            weights[None] += self_weight
 
         target = max(
             self.targets,

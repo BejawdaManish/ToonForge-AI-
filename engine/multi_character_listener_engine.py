@@ -1,5 +1,6 @@
 import bpy
 import math
+import os
 
 from listener_reaction_scheduler import (
     ListenerReactionScheduler
@@ -257,6 +258,20 @@ def animate_multi_character_listeners(
             base_torso = baseline[frame][torso.name][3:6]
 
             result = system["engine"].evaluate(reaction)
+
+            coordinated_reactions = (
+                os.getenv(
+                    "TOONFORGE_COORDINATED_LISTENER_REACTIONS",
+                    "0"
+                ) == "1"
+                and actor.get(
+                    "primary_natural_reactions", False
+                )
+            )
+
+            if coordinated_reactions:
+                result["head_rotation"] = (0.0, 0.0, 0.0)
+                result["torso_rotation"] = (0.0, 0.0, 0.0)
 
             # Blend from the existing animation instead
             # of replacing the complete listener pose.

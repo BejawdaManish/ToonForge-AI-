@@ -1,5 +1,10 @@
 import bpy
 import math
+import os
+
+from interaction_gesture_direction_engine import (
+    InteractionGestureDirectionEngine
+)
 
 from personality_engine import load_profile
 
@@ -122,6 +127,97 @@ def animate_multi_character(
         if not actor.get("rig"):
             raise RuntimeError("Actor is not rigged")
 
+    bpy.context.view_layer.update()
+
+    for actor in actors:
+
+        actor["interaction_gesture_side"] = "right"
+        actor["interaction_gesture_target"] = None
+
+        if os.getenv(
+            "TOONFORGE_INTERACTION_GESTURES", "0"
+        ) != "1":
+            continue
+
+        root = actor["rig"]["root"]
+        origin = root.matrix_world.translation.copy()
+
+        candidates = [
+            other for other in actors
+            if other["actor_id"] != actor["actor_id"]
+        ]
+
+        if not candidates:
+            continue
+
+        target = min(
+            candidates,
+            key=lambda other: (
+                other["rig"]["root"].matrix_world.translation
+                - origin
+            ).length
+        )
+
+        direction = (
+            target["rig"]["root"].matrix_world.translation
+            - origin
+        )
+
+        local = (
+            root.matrix_world.to_quaternion().inverted()
+            @ direction
+        )
+
+        result = InteractionGestureDirectionEngine.evaluate(
+            tuple(local)
+        )
+
+        if result["valid"]:
+
+            inverse_rotation = (
+                root.matrix_world.to_quaternion().inverted()
+            )
+
+            left_position = inverse_rotation @ (
+                actor["rig"]["arms"]["Left"].matrix_world.translation
+                - origin
+            )
+
+            right_position = inverse_rotation @ (
+                actor["rig"]["arms"]["Right"].matrix_world.translation
+                - origin
+            )
+
+            preferred_side = result["preferred_side"]
+
+            if result["directional_strength"] >= 0.15:
+
+                if abs(left_position.x - right_position.x) > 1e-6:
+
+                    positive_side = (
+                        "left"
+                        if left_position.x > right_position.x
+                        else "right"
+                    )
+
+                    negative_side = (
+                        "right"
+                        if positive_side == "left"
+                        else "left"
+                    )
+
+                    preferred_side = (
+                        positive_side
+                        if local.x > 0
+                        else negative_side
+                    )
+
+            actor["interaction_gesture_side"] = preferred_side
+
+            actor["interaction_gesture_target"] = (
+                target["actor_id"]
+            )
+
     statistics = {}
     expressive_mouth_targets = {}
 
@@ -209,6 +305,10 @@ def animate_multi_character(
 
         actor["expressive_mouth_expected"] = (
             expressive_mouth_targets[actor_id]
+        )
+
+        actor["primary_natural_reactions"] = bool(
+            stats.get("natural_reactions_enabled", False)
         )
 
         statistics[actor_id] = stats

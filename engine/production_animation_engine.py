@@ -2,11 +2,17 @@ from emotional_animation_config import EmotionalAnimationConfig
 
 
 import bpy
+import os
 from gesture_stage_audit import audit_gestures
 
 from multi_character_loader import load_character
 from multi_character_controller_engine import build_actor_controllers
-from multi_character_positioning_engine import arrange_line
+from multi_character_positioning_engine import (
+    arrange_line,
+    actor_bounds
+)
+from conversational_distance_engine import ConversationalDistanceEngine
+from personality_engine import load_profile
 from multi_character_personality_engine import animate_multi_character
 
 from multi_character_audio_engine import (
@@ -56,11 +62,21 @@ def verify_spacing(
     rearrange=True
 ):
 
+    preferred_gap = max(
+        [SAFETY_GAP] + [
+            actor.get(
+                "preferred_conversational_gap",
+                SAFETY_GAP
+            )
+            for actor in actors
+        ]
+    )
+
     if rearrange:
         arrange_animation_safe(
             scene,
             actors,
-            safety_gap=SAFETY_GAP
+            safety_gap=preferred_gap
         )
 
     result = verify_animation_spacing(
@@ -76,6 +92,22 @@ def verify_spacing(
         result["minimum_horizontal_gap"] >= 0.2499,
         "Insufficient character spacing"
     )
+
+    result["requested_conversational_gap"] = preferred_gap
+
+    result["adaptive_repositioning"] = bool(rearrange)
+
+    result["preferred_gap_satisfied"] = (
+        result["minimum_horizontal_gap"]
+        >= preferred_gap - 0.0001
+    )
+
+    if rearrange:
+
+        require(
+            result["preferred_gap_satisfied"],
+            "Preferred conversational spacing not satisfied"
+        )
 
     return result
 
@@ -168,7 +200,77 @@ def build_production_animation(
 
         print("ACTOR READY:", actor_id, character_id)
 
-    arrange_line(actors, gap=1.0)
+    conversational_placement = (
+        os.getenv(
+            "TOONFORGE_NATURAL_CONVERSATIONAL_PLACEMENT",
+            "0"
+        ) == "1"
+        and not locomotion_instructions
+    )
+
+    conversational_distance = (
+        os.getenv(
+            "TOONFORGE_INTELLIGENT_CONVERSATIONAL_DISTANCE",
+            "0"
+        ) == "1"
+        and not locomotion_instructions
+    )
+
+    placement_gap = 1.0
+    distance_pairs = []
+
+    if conversational_distance:
+
+        profiles = [
+            load_profile(character_id)
+            for _, character_id in characters
+        ]
+
+        heights = [
+            actor_bounds(actor)["size"].z
+            for actor in actors
+        ]
+
+        for index in range(len(actors) - 1):
+
+            result = ConversationalDistanceEngine.calculate(
+                profiles[index].type,
+                profiles[index + 1].type,
+                heights[index],
+                heights[index + 1]
+            )
+
+            distance_pairs.append({
+                "left_actor": actors[index]["actor_id"],
+                "right_actor": actors[index + 1]["actor_id"],
+                **result
+            })
+
+        placement_gap = max(
+            pair["gap"] for pair in distance_pairs
+        )
+
+    arrange_line(
+        actors,
+        gap=placement_gap,
+        conversational=conversational_placement,
+        inward_yaw=35.0
+    )
+
+    report["conversational_distance"] = {
+        "enabled": conversational_distance,
+        "initial_gap": placement_gap,
+        "pairs": distance_pairs
+    }
+
+    if conversational_distance:
+        for actor in actors:
+            actor["preferred_conversational_gap"] = placement_gap
+
+    report["conversational_placement"] = {
+        "enabled": conversational_placement,
+        "inward_yaw": 35.0 if conversational_placement else 0.0
+    }
 
     report["audio"] = validate_shared_timeline(
         actors,

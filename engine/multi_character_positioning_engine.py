@@ -90,7 +90,13 @@ def align_to_ground(actor, ground_z=0.0):
     return actor_bounds(actor)
 
 
-def arrange_line(actors, gap=0.6, ground_z=0.0):
+def arrange_line(
+    actors,
+    gap=0.6,
+    ground_z=0.0,
+    conversational=False,
+    inward_yaw=35.0
+):
 
     actors = list(actors)
 
@@ -105,11 +111,24 @@ def arrange_line(actors, gap=0.6, ground_z=0.0):
     if not math.isfinite(gap) or gap < 0:
         raise ValueError("Invalid actor spacing")
 
+    if not math.isfinite(inward_yaw) or not 0 <= inward_yaw <= 45:
+        raise ValueError("Invalid conversational yaw")
+
     widths = []
+    center_index = (len(actors) - 1) / 2.0
 
-    for actor in actors:
+    for index, actor in enumerate(actors):
 
-        position_actor(actor, (0, 0, 0))
+        yaw = 0.0
+
+        if conversational and len(actors) > 1:
+            yaw = (
+                (center_index - index)
+                / center_index
+                * inward_yaw
+            )
+
+        position_actor(actor, (0, 0, 0), yaw=yaw)
 
         align_to_ground(actor, ground_z)
 
