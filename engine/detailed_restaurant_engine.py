@@ -1,4 +1,4 @@
-﻿import math
+import math
 
 from environment_geometry_engine import (
     EnvironmentGeometryEngine
@@ -13,6 +13,11 @@ class DetailedRestaurantEngine:
 
     @staticmethod
     def dining_table(g, x, y):
+
+        g.begin_group(
+            f"dining_table_{x:g}_{y:g}",
+            category="furniture"
+        )
 
         wood = g.material("TableWood", (.45, .25, .12))
         metal = g.material("TableMetal", (.22, .24, .26))
@@ -90,6 +95,8 @@ class DetailedRestaurantEngine:
                  y + .09 * math.sin(angle), 1.48),
                 (.08, .06, .16), green
             )
+
+        g.end_group()
 
     @staticmethod
     def build():

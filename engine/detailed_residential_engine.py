@@ -1,4 +1,4 @@
-﻿import math
+import math
 
 from environment_geometry_engine import (
     EnvironmentGeometryEngine
@@ -136,6 +136,8 @@ class DetailedResidentialEngine:
 
         # Sofa
 
+        g.begin_group("living_room_sofa", category="furniture")
+
         g.box("SofaBase", (-1.8, 3.0, .45),
               (3.8, 1.3, .55), fabric, .18)
 
@@ -161,10 +163,14 @@ class DetailedResidentialEngine:
                   (.48, .22, .48), cushion, .10,
                   rotation=(0, .18, 0))
 
+        g.end_group()
+
         # Background coffee table and rug
 
         g.box("Rug", (-1.8, 2.35, .005),
               (4.2, 2.5, .025), rug, .01)
+
+        g.begin_group("living_room_coffee_table", category="furniture")
 
         g.box("CoffeeTable", (-1.8, 1.85, .62),
               (1.7, .75, .13), wood, .07)
@@ -182,7 +188,11 @@ class DetailedResidentialEngine:
         g.cylinder("Cup", (-1.35, 1.85, .78),
                    .09, .18, cushion)
 
+        g.end_group()
+
         # Television and cabinet
+
+        g.begin_group("living_room_television", category="furniture")
 
         g.box("TVCabinet", (3.1, 3.55, .55),
               (2.8, .75, 1.0), wood, .07)
@@ -204,9 +214,20 @@ class DetailedResidentialEngine:
         g.box("TVStand", (3.1, 3.7, 1.15),
               (.7, .45, .15), black)
 
+        g.end_group()
+
         DetailedResidentialEngine.window(g, -4.9, cream)
+        g.begin_group("living_room_plant", category="decorative")
+
         DetailedResidentialEngine.plant(g, 5.3, 3.5)
+
+        g.end_group()
+
+        g.begin_group("living_room_lamp", category="decorative")
+
         DetailedResidentialEngine.lamp(g, -4.5, 3.4)
+
+        g.end_group()
 
         # Wall art
 
@@ -239,6 +260,8 @@ class DetailedResidentialEngine:
 
         # Bed and bedding
 
+        g.begin_group("bedroom_bed", category="furniture")
+
         g.box("BedFrame", (-2.0, 3.0, .40),
               (2.9, 2.4, .45), wood, .10)
 
@@ -259,7 +282,11 @@ class DetailedResidentialEngine:
             g.box("Pillow", (x, 3.70, 1.05),
                   (1.05, .55, .25), pillow, .12)
 
+        g.end_group()
+
         # Bedside cabinet
+
+        g.begin_group("bedroom_nightstand", category="furniture")
 
         g.box("Nightstand", (.15, 3.65, .55),
               (.85, .75, 1.0), wood)
@@ -281,7 +308,11 @@ class DetailedResidentialEngine:
         g.cylinder("BedsideLampShade", (.15, 3.65, 1.66),
                    .24, .38, accent, bevel=.04)
 
+        g.end_group()
+
         # Wardrobe
+
+        g.begin_group("bedroom_wardrobe", category="furniture")
 
         g.box("Wardrobe", (3.2, 3.65, 1.65),
               (2.6, 1.0, 3.3), wood, .08)
@@ -295,6 +326,8 @@ class DetailedResidentialEngine:
 
             g.cylinder("WardrobeHandle", (x, 3.0, 1.6),
                        .035, .38, metal)
+
+        g.end_group()
 
         # Wall shelf and books
 
@@ -316,7 +349,11 @@ class DetailedResidentialEngine:
               (3.5, 1.5, .025), accent, .01)
 
         DetailedResidentialEngine.window(g, -5.0, cream)
+        g.begin_group("bedroom_plant", category="decorative")
+
         DetailedResidentialEngine.plant(g, 5.2, 3.5)
+
+        g.end_group()
 
         g.box("WallPictureFrame", (-2.0, 4.30, 3.6),
               (2.0, .15, 1.2), wood)

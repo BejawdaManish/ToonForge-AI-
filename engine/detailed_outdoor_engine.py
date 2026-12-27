@@ -1,4 +1,4 @@
-﻿import math
+import math
 
 from environment_geometry_engine import (
     EnvironmentGeometryEngine
@@ -9,6 +9,11 @@ class DetailedOutdoorEngine:
 
     @staticmethod
     def tree(g, x, y, height=3.5):
+
+        g.begin_group(
+            f"outdoor_tree_{x:g}_{y:g}",
+            category="decorative"
+        )
 
         bark = g.material("TreeBark", (.30, .17, .08))
         leaf = g.material("TreeLeaf", (.16, .48, .19))
@@ -37,8 +42,15 @@ class DetailedOutdoorEngine:
             (.72, .72, .65), light_leaf
         )
 
+        g.end_group()
+
     @staticmethod
     def bench(g, x, y):
+
+        g.begin_group(
+            f"park_bench_{x:g}_{y:g}",
+            category="furniture"
+        )
 
         wood = g.material("BenchWood", (.52, .29, .12))
         metal = g.material("BenchMetal", (.18, .22, .24))
@@ -81,8 +93,15 @@ class DetailedOutdoorEngine:
                 (.12, .65, .10), metal
             )
 
+        g.end_group()
+
     @staticmethod
     def streetlamp(g, x, y):
+
+        g.begin_group(
+            f"outdoor_lamp_{x:g}_{y:g}",
+            category="decorative"
+        )
 
         metal = g.material("LampMetal", (.17, .20, .24))
         bulb = g.material("LampBulb", (.98, .87, .56))
@@ -101,6 +120,8 @@ class DetailedOutdoorEngine:
 
         g.box("LampGlass", (x, y - .60, 3.40),
               (.28, .36, .08), bulb)
+
+        g.end_group()
 
     @staticmethod
     def building(g, x, width, height, color, label):

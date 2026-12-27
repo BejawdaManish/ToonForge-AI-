@@ -1,4 +1,4 @@
-﻿import bpy
+import bpy
 import math
 
 
@@ -9,6 +9,30 @@ class EnvironmentGeometryEngine:
         self.prefix = prefix
         self.materials = {}
         self.objects = []
+        self.active_group = None
+        self.active_category = None
+
+    def begin_group(self, name, category="furniture"):
+
+        if self.active_group is not None:
+            raise RuntimeError("Environment group already active")
+
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Invalid environment group name")
+
+        if category not in ("furniture", "decorative", "structural"):
+            raise ValueError("Invalid environment group category")
+
+        self.active_group = name
+        self.active_category = category
+
+    def end_group(self):
+
+        if self.active_group is None:
+            raise RuntimeError("No active environment group")
+
+        self.active_group = None
+        self.active_category = None
 
     def material(self, name, color, roughness=0.75,
                  metallic=0.0):
@@ -48,6 +72,11 @@ class EnvironmentGeometryEngine:
 
         if material is not None:
             obj.data.materials.append(material)
+
+        if self.active_group is not None:
+
+            obj["toonforge_environment_group"] = self.active_group
+            obj["toonforge_environment_category"] = self.active_category
 
         self.objects.append(obj)
 

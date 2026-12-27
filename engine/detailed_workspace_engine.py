@@ -1,4 +1,4 @@
-﻿import math
+import math
 
 from environment_geometry_engine import (
     EnvironmentGeometryEngine
@@ -13,6 +13,11 @@ class DetailedWorkspaceEngine:
 
     @staticmethod
     def workstation(g, x, y, gaming=False):
+
+        g.begin_group(
+            f"workstation_{x:g}_{y:g}",
+            category="furniture"
+        )
 
         wood = g.material("DeskSurface", (.35, .23, .15))
         metal = g.material("DeskMetal", (.18, .21, .25))
@@ -150,6 +155,8 @@ class DetailedWorkspaceEngine:
             g.box("ChairHeadrest",
                   (x, chair_y + .27, 1.75),
                   (.48, .20, .25), black, .08)
+
+        g.end_group()
 
     @staticmethod
     def office():

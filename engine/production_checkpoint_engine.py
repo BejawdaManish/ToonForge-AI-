@@ -500,6 +500,63 @@ def run_pipeline(
 
         print("ADVANCED VOICE CHECKPOINT: LEGACY")
 
+    from environment_production_config import (
+        EnvironmentProductionConfig
+    )
+
+    environment_explicit = (
+        EnvironmentProductionConfig.explicitly_requested()
+    )
+
+    environment_requested = (
+        EnvironmentProductionConfig.from_environment()
+        if environment_explicit
+        else None
+    )
+
+    if adopt_existing and not existing:
+
+        if environment_explicit:
+
+            raise RuntimeError(
+                "Cannot verify environment settings "
+                "for adopted production artifacts"
+            )
+
+        environment_settings = None
+
+    else:
+
+        environment_settings = (
+            EnvironmentProductionConfig.protect(
+                checkpoint,
+                requested=environment_requested,
+                existing=existing
+            )
+        )
+
+    if environment_settings is not None:
+
+        production_environment = (
+            EnvironmentProductionConfig.production_environment(
+                environment_settings
+            )
+        )
+
+        for variable in (
+            EnvironmentProductionConfig.FEATURES.values()
+        ):
+
+            os.environ[variable] = (
+                production_environment[variable]
+            )
+
+        print("ENVIRONMENT CHECKPOINT: VERIFIED")
+
+    else:
+
+        print("ENVIRONMENT CHECKPOINT: LEGACY")
+
     repair_protected = validate_repair_guard(
         config,
         checkpoint,

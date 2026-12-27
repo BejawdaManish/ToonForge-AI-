@@ -1,4 +1,4 @@
-﻿import math
+import math
 
 from environment_geometry_engine import (
     EnvironmentGeometryEngine
@@ -132,6 +132,11 @@ class DetailedClassroomEngine:
 
         for index, x in enumerate((-3.5, 0, 3.5)):
 
+            g.begin_group(
+                f"classroom_desk_set_{index + 1}",
+                category="furniture"
+            )
+
             g.box("DeskTop", (x, 2.6, 1.10),
                   (1.75, .95, .15), wood, .06)
 
@@ -178,6 +183,8 @@ class DetailedClassroomEngine:
             g.cylinder("Pencil", (x + .32, 2.38, 1.26),
                        .018, .25, yellow,
                        rotation=(0, math.pi / 2, 0))
+
+            g.end_group()
 
         # Educational wall posters.
 

@@ -22,6 +22,16 @@ from production_environment_engine import (
 from detailed_environment_config import DetailedEnvironmentConfig
 
 
+from production_intelligent_placement_engine import (
+    ProductionIntelligentPlacementEngine
+)
+
+
+from automatic_decorative_placement_engine import (
+    AutomaticDecorativePlacementEngine
+)
+
+
 def run_environment(config):
 
     config.prepare()
@@ -86,6 +96,58 @@ def run_environment(config):
     scene.render.resolution_x = config.resolution[0]
     scene.render.resolution_y = config.resolution[1]
     scene.render.resolution_percentage = 100
+
+    placement_report = (
+        ProductionIntelligentPlacementEngine.apply(
+            scene, environment
+        )
+    )
+
+    print(
+        "INTELLIGENT PLACEMENT ENABLED:",
+        placement_report["enabled"]
+    )
+
+    print(
+        "INTELLIGENT PLACEMENT STATUS:",
+        placement_report["reason"]
+    )
+
+
+    decorative_report = {
+        "enabled": False,
+        "reason": "intelligent_placement_disabled",
+        "placement": None
+    }
+
+    if placement_report["enabled"]:
+
+        decorative_report = {
+            "enabled": True,
+            "reason": "enabled",
+            "placement": (
+                AutomaticDecorativePlacementEngine.populate(
+                    scene, environment
+                )
+            )
+        }
+
+    print(
+        "DECORATIVE PLACEMENT ENABLED:",
+        decorative_report["enabled"]
+    )
+
+    if decorative_report["enabled"]:
+
+        print(
+            "DECORATIVE PROPS PLACED:",
+            decorative_report["placement"]["placed_props"]
+        )
+
+        print(
+            "DECORATIVE PROPS SKIPPED:",
+            decorative_report["placement"]["skipped_props"]
+        )
 
     scene.render.image_settings.file_format = "PNG"
 
@@ -188,6 +250,8 @@ def run_environment(config):
     report = {
         "episode": config.episode_id,
         "environment": environment,
+        "intelligent_placement": placement_report,
+        "decorative_placement": decorative_report,
         "detailed_environment": {
             "enabled": detailed_enabled,
             "profile_version": 1 if detailed_enabled else None
