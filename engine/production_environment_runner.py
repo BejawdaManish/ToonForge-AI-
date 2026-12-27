@@ -32,6 +32,11 @@ from automatic_decorative_placement_engine import (
 )
 
 
+from production_advanced_material_engine import (
+    ProductionAdvancedMaterialEngine
+)
+
+
 def run_environment(config):
 
     config.prepare()
@@ -149,6 +154,39 @@ def run_environment(config):
             decorative_report["placement"]["skipped_props"]
         )
 
+    material_report = (
+        ProductionAdvancedMaterialEngine.apply(scene)
+    )
+
+    print(
+        "ADVANCED MATERIALS ENABLED:",
+        material_report["enabled"]
+    )
+
+    print(
+        "PROCEDURAL TEXTURES ENABLED:",
+        material_report["textures_enabled"]
+    )
+
+    if material_report["enabled"]:
+
+        enhancement = material_report["enhancement"]
+
+        print(
+            "ENHANCED MATERIALS:",
+            enhancement["enhanced_materials"]
+        )
+
+        print(
+            "TEXTURED MATERIALS:",
+            enhancement["textured_materials"]
+        )
+
+        print(
+            "PROTECTED MATERIALS:",
+            enhancement["protected_materials"]
+        )
+
     scene.render.image_settings.file_format = "PNG"
 
     scene.render.threads_mode = "FIXED"
@@ -252,6 +290,7 @@ def run_environment(config):
         "environment": environment,
         "intelligent_placement": placement_report,
         "decorative_placement": decorative_report,
+        "advanced_materials": material_report,
         "detailed_environment": {
             "enabled": detailed_enabled,
             "profile_version": 1 if detailed_enabled else None

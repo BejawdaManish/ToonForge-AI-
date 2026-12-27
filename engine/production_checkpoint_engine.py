@@ -557,6 +557,61 @@ def run_pipeline(
 
         print("ENVIRONMENT CHECKPOINT: LEGACY")
 
+    from material_production_config import (
+        MaterialProductionConfig
+    )
+
+    material_explicit = (
+        MaterialProductionConfig.explicitly_requested()
+    )
+
+    material_requested = (
+        MaterialProductionConfig.from_environment()
+        if material_explicit
+        else None
+    )
+
+    if adopt_existing and not existing:
+
+        if material_explicit:
+
+            raise RuntimeError(
+                "Cannot verify material settings "
+                "for adopted production artifacts"
+            )
+
+        material_settings = None
+
+    else:
+
+        material_settings = (
+            MaterialProductionConfig.protect(
+                checkpoint,
+                requested=material_requested,
+                existing=existing
+            )
+        )
+
+    if material_settings is not None:
+
+        material_environment = (
+            MaterialProductionConfig.production_environment(
+                material_settings
+            )
+        )
+
+        for variable in MaterialProductionConfig.FEATURES.values():
+
+            os.environ[variable] = (
+                material_environment[variable]
+            )
+
+        print("MATERIAL CHECKPOINT: VERIFIED")
+
+    else:
+
+        print("MATERIAL CHECKPOINT: LEGACY")
+
     repair_protected = validate_repair_guard(
         config,
         checkpoint,
