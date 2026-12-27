@@ -1,4 +1,4 @@
-﻿def validate_camera_report(report):
+def validate_camera_report(report):
 
     version = report.get("camera_version", "V1")
 
@@ -14,9 +14,9 @@
             summary["dialogue_cuts"] + 1
         ), "Legacy marker mismatch"
 
-    elif version == "V4":
+    elif version in ("V4", "V5"):
 
-        assert summary["cameras"] == 7, (
+        assert summary["cameras"] == (13 if version == "V5" else 7), (
             "Cinematic camera count mismatch"
         )
 
@@ -37,7 +37,7 @@
 
         assert len(report["cuts"]) == len(plan)
 
-        assert len(report["cameras"]) == 7
+        assert len(report["cameras"]) == (13 if version == "V5" else 7)
 
         assert plan[0]["shot_type"] == "wide"
 

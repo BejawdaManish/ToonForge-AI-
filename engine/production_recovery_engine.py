@@ -273,9 +273,10 @@ def verify_stage(config, stage):
 
         require(
             summary["cameras"] == (
-                7 if camera_report.get(
-                    "camera_version"
-                ) == "V4" else 3
+                {"V5": 13, "V4": 7}.get(
+                    camera_report.get("camera_version"),
+                    3
+                )
             ),
             "Camera count mismatch"
         )

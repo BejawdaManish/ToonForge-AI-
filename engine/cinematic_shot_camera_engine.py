@@ -56,7 +56,40 @@ def create_shot_cameras(scene):
                 round(camera.data.ortho_scale, 3)
             )
 
-    assert len(cameras) == 7
+    import os
+
+    perspective = (
+        os.getenv(
+            "TOONFORGE_PERSPECTIVE_CAMERA", "0"
+        ) == "1"
+    )
+
+    if perspective:
+
+        for speaker in ("A", "B"):
+
+            medium = cameras[("medium", speaker)]
+
+            for shot_type in ("ots", "side", "rear"):
+
+                camera = medium.copy()
+                camera.data = medium.data.copy()
+
+                name = (
+                    f"Production_Cinematic_"
+                    f"{shot_type.title()}_{speaker}"
+                )
+
+                camera.name = name
+                camera.data.name = name
+
+                scene.collection.objects.link(camera)
+
+                cameras[(shot_type, speaker)] = camera
+
+    assert len(cameras) == (
+        13 if perspective else 7
+    )
 
     return cameras
 

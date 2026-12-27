@@ -263,7 +263,9 @@ def setup_legacy_camera(scene, config):
                 "name": camera.name,
                 "location": list(camera.location),
                 "rotation": list(camera.rotation_euler),
-                "ortho_scale": camera.data.ortho_scale
+                "ortho_scale": camera.data.ortho_scale,
+            "projection": camera.data.type,
+            "lens": camera.data.lens
             }
             for camera in cameras
         ]
@@ -293,6 +295,29 @@ def setup_episode_camera(scene, config):
 
     fps = scene.render.fps / scene.render.fps_base
 
+    import os
+
+    if os.getenv("TOONFORGE_PERSPECTIVE_CAMERA", "0") == "1":
+
+        story = json.loads(
+            (config.audio.parent / "story.json").read_text(
+                encoding="utf-8-sig"
+            )
+        )
+
+        dialogue = story["dialogue"]
+
+        if len(dialogue) != len(timeline):
+            raise RuntimeError("Story timeline count mismatch")
+
+        for line, direction in zip(timeline, dialogue):
+
+            if line["speaker"] != direction["speaker"]:
+                raise RuntimeError("Story speaker mismatch")
+
+            line["camera"] = direction.get("camera", "auto")
+            line["action"] = direction.get("action", "talk")
+
     result = integrate_cinematic_cameras(
         scene,
         timeline,
@@ -311,7 +336,14 @@ def setup_episode_camera(scene, config):
         key=lambda marker: marker.frame
     )
 
-    report["camera_version"] = "V4"
+    perspective = all(
+        camera.data.type == "PERSP"
+        for camera in cameras.values()
+    )
+
+    report["camera_version"] = (
+        "V5" if perspective else "V4"
+    )
 
     report["summary"].update({
         "cameras": len(cameras),
@@ -340,14 +372,16 @@ def setup_episode_camera(scene, config):
             "name": camera.name,
             "location": list(camera.location),
             "rotation": list(camera.rotation_euler),
-            "ortho_scale": camera.data.ortho_scale
+            "ortho_scale": camera.data.ortho_scale,
+            "projection": camera.data.type,
+            "lens": camera.data.lens
         }
         for camera in cameras.values()
     ]
 
     validate_camera_report(report)
 
-    print("CAMERA VERSION: V4")
+    print("CAMERA VERSION:", report["camera_version"])
     print("CINEMATIC REPORT VALIDATION: PASSED")
 
     return report

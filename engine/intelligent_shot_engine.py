@@ -1,4 +1,4 @@
-﻿import math
+import math
 
 
 def build_shot_plan(
@@ -68,6 +68,59 @@ def build_shot_plan(
 
             shot_type = "close"
             reason = "emotional_dialogue"
+
+        import os
+
+        if os.getenv(
+            "TOONFORGE_PERSPECTIVE_CAMERA", "0"
+        ) == "1":
+
+            duration = line["end"] - line["start"]
+
+            if shot_type == "medium" and duration >= 1.0:
+
+                if index % 4 in (1, 3):
+
+                    shot_type = "ots"
+                    reason = "conversation_perspective"
+
+                elif index % 4 == 2:
+
+                    shot_type = "side"
+                    reason = "cinematic_angle"
+
+            requested = str(
+                line.get("camera", "")
+            ).strip().lower()
+
+            aliases = {
+                "over_the_shoulder": "ots",
+                "over-the-shoulder": "ots",
+                "side_view": "side",
+                "rear_view": "rear",
+                "closeup": "close",
+                "close_up": "close"
+            }
+
+            requested = aliases.get(
+                requested, requested
+            )
+
+            if (
+                requested == "close"
+                and shot_type == "medium"
+                and emotion in ("angry", "sad", "surprised")
+            ):
+
+                shot_type = "close"
+                reason = "emotional_dialogue"
+
+            if requested in (
+                "ots", "side", "rear"
+            ):
+
+                shot_type = requested
+                reason = "story_camera_direction"
 
         if index == len(timeline) - 1:
 

@@ -381,9 +381,10 @@ def run_quality_control(config):
         check(
             "Camera count",
             camera["cameras"] == (
-                7 if reports["camera"].get(
-                    "camera_version"
-                ) == "V4" else 3
+                {"V5": 13, "V4": 7}.get(
+                    reports["camera"].get("camera_version"),
+                    3
+                )
             ),
             "camera"
         )
@@ -401,7 +402,7 @@ def run_quality_control(config):
                 camera["total_shots"]
                 if reports["camera"].get(
                     "camera_version"
-                ) == "V4"
+                ) in ("V4", "V5")
                 else camera["dialogue_cuts"] + 1
             ),
             "camera"

@@ -1,4 +1,4 @@
-﻿import bpy
+import bpy
 import math
 
 from intelligent_shot_engine import build_shot_plan
@@ -8,6 +8,255 @@ from cinematic_shot_camera_engine import (
 )
 from cinematic_motion_planner import build_motion_plan
 from dynamic_camera_engine import apply_camera_push_in
+
+
+def apply_perspective_cameras(scene, cameras, plan):
+
+    from mathutils import Vector
+
+    aspect = (
+        scene.render.resolution_x
+        / scene.render.resolution_y
+    )
+
+    scene.frame_set(scene.frame_start)
+    bpy.context.view_layer.update()
+
+    heads = {}
+
+    for speaker in ("A", "B"):
+
+        obj = scene.objects[f"{speaker}__Head"]
+
+        evaluated = obj.evaluated_get(
+            bpy.context.evaluated_depsgraph_get()
+        )
+
+        points = [
+            evaluated.matrix_world @ Vector(corner)
+            for corner in evaluated.bound_box
+        ]
+
+        minimum = Vector([
+            min(p[i] for p in points)
+            for i in range(3)
+        ])
+
+        maximum = Vector([
+            max(p[i] for p in points)
+            for i in range(3)
+        ])
+
+        heads[speaker] = {
+            "center": (minimum + maximum) / 2,
+            "size": maximum - minimum
+        }
+
+    profiles = {
+        "wide": (28.0, 0.0, 0.12),
+        "medium": (42.0, 18.0, 0.04),
+        "close": (55.0, 28.0, 0.02),
+        "reaction": (50.0, 38.0, 0.06),
+        "ots": (42.0, 45.0, 0.08),
+        "side": (45.0, 60.0, 0.04),
+        "rear": (35.0, 155.0, 0.10)
+    }
+
+    for key, camera in cameras.items():
+
+        scene.frame_set(scene.frame_start)
+
+        shot_type, speaker = key
+
+        lens, angle, elevation = profiles[shot_type]
+
+        base_scale = camera.data.ortho_scale
+
+        if speaker is None:
+
+            center = (
+                heads["A"]["center"]
+                + heads["B"]["center"]
+            ) / 2
+
+            target = center.copy()
+            target.z *= 0.55
+
+            spread = abs(
+                heads["A"]["center"].x
+                - heads["B"]["center"].x
+            )
+
+            width = spread + max(
+                heads["A"]["size"].x,
+                heads["B"]["size"].x
+            )
+
+            height = max(
+                center.z * 1.45,
+                width * 1.18 / aspect
+            )
+
+            direction = Vector((0, -1, elevation))
+
+        else:
+
+            head = heads[speaker]
+
+            target = head["center"].copy()
+            size = head["size"]
+
+            sign = -1 if speaker == "A" else 1
+
+            radians = math.radians(angle * sign)
+
+            direction = Vector((
+                math.sin(radians),
+                -math.cos(radians),
+                elevation
+            ))
+
+            if shot_type == "medium":
+
+                target.z -= size.z * 0.48
+
+                height = max(
+                    size.z * 2.55,
+                    size.x * 1.35 / aspect
+                )
+
+            elif shot_type == "close":
+
+                target.z -= size.z * 0.10
+
+                height = max(
+                    size.z * 1.65,
+                    size.x * 1.18 / aspect
+                )
+
+            elif shot_type == "reaction":
+
+                target.z -= size.z * 0.18
+
+                height = max(
+                    size.z * 1.90,
+                    size.x * 1.25 / aspect
+                )
+
+            else:
+
+                target.z -= size.z * 0.30
+
+                height = max(
+                    size.z * 2.30,
+                    size.x * 1.40 / aspect
+                )
+
+            if shot_type == "ots":
+
+                listener = "B" if speaker == "A" else "A"
+
+                other = heads[listener]["center"]
+
+                direction = other - target
+
+                direction.y -= size.z * 0.65
+                direction.z += size.z * 0.10
+
+        direction.normalize()
+
+        sensor = 36.0
+
+        distance = (
+            height * lens / sensor
+            if aspect <= 1.0
+            else height * aspect * lens / sensor
+        )
+
+        frames = sorted({
+            frame
+            for shot in plan
+            if (
+                shot["shot_type"],
+                shot["speaker"]
+            ) == key
+            for frame in (
+                shot["frame"],
+                shot["end_frame"]
+            )
+        })
+
+        samples = []
+
+        for frame in frames:
+
+            scene.frame_set(frame)
+
+            samples.append((
+                frame,
+                camera.data.ortho_scale
+            ))
+
+        camera.data.animation_data_clear()
+
+        camera.data.type = "PERSP"
+        camera.data.sensor_fit = "AUTO"
+        camera.data.sensor_width = sensor
+        camera.data.sensor_height = sensor
+
+        camera.location = target + direction * distance
+
+        camera.rotation_euler = (
+            target - camera.location
+        ).to_track_quat("-Z", "Y").to_euler()
+
+        if shot_type == "ots":
+
+            listener = "B" if speaker == "A" else "A"
+
+            foreground = heads[listener]["center"].copy()
+
+            foreground.z -= (
+                heads[listener]["size"].z * 0.45
+            )
+
+            camera.location = foreground + Vector((
+                0.35 if speaker == "A" else -0.35,
+                -2.1,
+                0.35
+            ))
+
+            camera.rotation_euler = (
+                target - camera.location
+            ).to_track_quat("-Z", "Y").to_euler()
+
+        camera.data.lens = lens
+        camera.data.clip_start = 0.05
+
+        for frame, scale in samples:
+
+            camera.data.lens = (
+                lens * base_scale / scale
+            )
+
+            camera.data.keyframe_insert(
+                data_path="lens",
+                frame=frame
+            )
+
+        camera["toonforge_shot_type"] = shot_type
+        camera["toonforge_base_lens"] = lens
+        camera["toonforge_view_angle"] = angle
+
+        print(
+            "CINEMATIC PERSPECTIVE:",
+            camera.name,
+            "LENS:", lens,
+            "ANGLE:", angle
+        )
+
+    scene.frame_set(scene.frame_start)
+    bpy.context.view_layer.update()
 
 
 def integrate_cinematic_cameras(scene, timeline, fps):
@@ -146,6 +395,16 @@ def integrate_cinematic_cameras(scene, timeline, fps):
     )
 
     scene.frame_set(scene.frame_start)
+
+    import os
+
+    if os.getenv("TOONFORGE_PERSPECTIVE_CAMERA", "0") == "1":
+
+        apply_perspective_cameras(
+            scene, cameras, plan
+        )
+
+        print("PERSPECTIVE MODE: ENABLED")
 
     print("CINEMATIC CAMERAS:", len(cameras))
     print("CINEMATIC SHOTS:", len(plan))
