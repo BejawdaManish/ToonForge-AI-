@@ -19,6 +19,9 @@ from production_environment_engine import (
 )
 
 
+from detailed_environment_config import DetailedEnvironmentConfig
+
+
 def run_environment(config):
 
     config.prepare()
@@ -72,7 +75,11 @@ def run_environment(config):
         if obj.type == "EMPTY"
     }
 
+    detailed_enabled = DetailedEnvironmentConfig.enabled()
+
     build_environment(scene, environment)
+
+    print("DETAILED ENVIRONMENT ENABLED:", detailed_enabled)
 
     scene.render.engine = "BLENDER_EEVEE_NEXT"
 
@@ -181,6 +188,10 @@ def run_environment(config):
     report = {
         "episode": config.episode_id,
         "environment": environment,
+        "detailed_environment": {
+            "enabled": detailed_enabled,
+            "profile_version": 1 if detailed_enabled else None
+        },
         "summary": {
             "environment_objects": len(room_objects),
             "lights": len(lights),
