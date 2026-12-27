@@ -612,6 +612,61 @@ def run_pipeline(
 
         print("MATERIAL CHECKPOINT: LEGACY")
 
+    from lighting_production_config import (
+        LightingProductionConfig
+    )
+
+    lighting_explicit = (
+        LightingProductionConfig.explicitly_requested()
+    )
+
+    lighting_requested = (
+        LightingProductionConfig.from_environment()
+        if lighting_explicit
+        else None
+    )
+
+    if adopt_existing and not existing:
+
+        if lighting_explicit:
+
+            raise RuntimeError(
+                "Cannot verify lighting settings "
+                "for adopted legacy episode"
+            )
+
+        lighting_settings = None
+
+    else:
+
+        lighting_settings = (
+            LightingProductionConfig.protect(
+                checkpoint,
+                requested=lighting_requested,
+                existing=existing
+            )
+        )
+
+    if lighting_settings is not None:
+
+        lighting_environment = (
+            LightingProductionConfig.production_environment(
+                lighting_settings
+            )
+        )
+
+        for variable in LightingProductionConfig.FEATURES.values():
+
+            os.environ[variable] = (
+                lighting_environment[variable]
+            )
+
+        print("LIGHTING CHECKPOINT: VERIFIED")
+
+    else:
+
+        print("LIGHTING CHECKPOINT: LEGACY")
+
     repair_protected = validate_repair_guard(
         config,
         checkpoint,

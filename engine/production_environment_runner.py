@@ -37,6 +37,11 @@ from production_advanced_material_engine import (
 )
 
 
+from production_cinematic_lighting_engine import (
+    ProductionCinematicLightingEngine
+)
+
+
 def run_environment(config):
 
     config.prepare()
@@ -187,6 +192,45 @@ def run_environment(config):
             enhancement["protected_materials"]
         )
 
+    lighting_report = (
+        ProductionCinematicLightingEngine.apply(
+            scene,
+            environment
+        )
+    )
+
+    print(
+        "CINEMATIC LIGHTING ENABLED:",
+        lighting_report["enabled"]
+    )
+
+    if lighting_report["enabled"]:
+
+        print(
+            "LIGHTING MOOD:",
+            lighting_report["settings"]["mood"]
+        )
+
+        print(
+            "CHARACTER SEPARATION:",
+            lighting_report["settings"]["separation"]
+        )
+
+        print(
+            "GPU LIGHTING PROFILE:",
+            lighting_report["gpu"]["gpu_profile"]
+        )
+
+        print(
+            "LIGHTING POWER:",
+            lighting_report["lighting"]["total_energy"]
+        )
+
+        print(
+            "RENDER SAMPLES:",
+            lighting_report["gpu"]["render_samples"]
+        )
+
     scene.render.image_settings.file_format = "PNG"
 
     scene.render.threads_mode = "FIXED"
@@ -291,6 +335,7 @@ def run_environment(config):
         "intelligent_placement": placement_report,
         "decorative_placement": decorative_report,
         "advanced_materials": material_report,
+        "cinematic_lighting": lighting_report,
         "detailed_environment": {
             "enabled": detailed_enabled,
             "profile_version": 1 if detailed_enabled else None

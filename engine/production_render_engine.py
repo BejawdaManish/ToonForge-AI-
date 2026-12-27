@@ -107,11 +107,53 @@ def render_episode(config, reuse_frames=None):
 
     scene.render.engine = "BLENDER_EEVEE_NEXT"
 
-    # Balanced rendering profile.
-    scene.eevee.taa_render_samples = 32
+    lighting_report = environment_report.get(
+        "cinematic_lighting", {}
+    )
 
-    print("RENDER PROFILE: BALANCED")
-    print("RENDER SAMPLES:", scene.eevee.taa_render_samples)
+    render_profile = "BALANCED"
+
+    if lighting_report.get("enabled", False):
+
+        from lighting_production_config import (
+            LightingProductionConfig
+        )
+
+        from gpu_lighting_optimization_engine import (
+            GPULightingOptimizationEngine
+        )
+
+        settings = LightingProductionConfig.validate(
+            lighting_report["settings"]
+        )
+
+        if not settings["enabled"]:
+
+            raise RuntimeError(
+                "Inconsistent cinematic lighting report"
+            )
+
+        gpu = GPULightingOptimizationEngine.apply(
+            scene,
+            settings["gpu_profile"]
+        )
+
+        if gpu != lighting_report["gpu"]:
+
+            raise RuntimeError(
+                "Lighting render configuration mismatch"
+            )
+
+        render_profile = settings["gpu_profile"].upper()
+
+    else:
+
+        scene.eevee.taa_render_samples = 32
+
+    render_samples = scene.eevee.taa_render_samples
+
+    print("RENDER PROFILE:", render_profile)
+    print("RENDER SAMPLES:", render_samples)
 
     scene.render.resolution_x = config.resolution[0]
     scene.render.resolution_y = config.resolution[1]
@@ -370,8 +412,8 @@ def render_episode(config, reuse_frames=None):
                 destination.stat().st_size / (1024 * 1024),
                 2
             ),
-            "render_profile": "BALANCED" if reuse_frames is None else "REUSED",
-            "render_samples": 32 if reuse_frames is None else None,
+            "render_profile": render_profile if reuse_frames is None else "REUSED",
+            "render_samples": render_samples if reuse_frames is None else None,
             "render_time": render_time,
             "execution_time": round(
                 time.perf_counter() - started, 3
