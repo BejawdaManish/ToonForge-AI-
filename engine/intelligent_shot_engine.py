@@ -122,6 +122,16 @@ def build_shot_plan(
                 shot_type = requested
                 reason = "story_camera_direction"
 
+        if os.getenv("TOONFORGE_PERSPECTIVE_CAMERA", "0") == "1":
+
+            if index == 0 and requested not in ("ots", "side", "rear"):
+                shot_type = "medium"
+                reason = "character_introduction"
+
+            elif index % 4 == 2 and shot_type == "close":
+                shot_type = "medium"
+                reason = "expressive_body_language"
+
         if index == len(timeline) - 1:
 
             shot_type = "close"

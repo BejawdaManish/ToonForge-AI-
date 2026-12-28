@@ -104,45 +104,83 @@ def create_facial_hair(
 
         moustache()
 
-        for side, sign in [
-            ("Left", -1),
-            ("Right", 1)
-        ]:
+        vertices = []
+        faces = []
 
-            hair_piece(
-                "Sideburn_" + side,
-                (sign * 0.55, -0.16, 3.04),
-                (0.085, 0.15, 0.23),
-                sign * 10
-            )
+        segments = 80
+        rows = 12
 
-            hair_piece(
-                "Cheek_" + side,
-                (sign * 0.43, -0.28, 2.88),
-                (0.16, 0.15, 0.19),
-                sign * 25
-            )
+        for i in range(segments + 1):
 
-            hair_piece(
-                "Jaw_" + side,
-                (sign * 0.25, -0.30, 2.69),
-                (0.20, 0.15, 0.13),
-                sign * 20
-            )
+            angle = math.pi * i / segments
 
-        hair_piece(
-            "Chin",
-            (0, -0.28, 2.59 if full else 2.66),
-            (
-                0.29 if full else 0.23,
-                0.18,
-                0.25 if full else 0.14
-            )
+            for j in range(rows + 1):
+
+                t = j / rows
+
+                outer = 0.998
+                inner = 0.72 if full else 0.83
+                radius = outer + (inner - outer) * t
+
+                x = 0.67 * radius * math.cos(angle)
+                z = 3.2 - 0.78 * radius * math.sin(angle)
+
+                surface = max(
+                    0.0,
+                    1.0
+                    - (x / 0.67) ** 2
+                    - ((z - 3.2) / 0.78) ** 2
+                )
+
+                y = (
+                    -0.045
+                    - 0.49 * math.sqrt(surface)
+                    - 0.009
+                )
+
+                vertices.append((x, y, z))
+
+        for i in range(segments):
+
+            for j in range(rows):
+
+                a = i * (rows + 1) + j
+                b = a + rows + 1
+
+                faces.append(
+                    (a, b, b + 1, a + 1)
+                )
+
+        mesh = bpy.data.meshes.new(
+            "Continuous_Beard_Mesh"
         )
 
-    # ===================================
-    # STUBBLE
-    # ===================================
+        mesh.from_pydata(vertices, [], faces)
+        mesh.update()
+
+        obj = bpy.data.objects.new(
+            "Head_FacialHair_Beard",
+            mesh
+        )
+
+        bpy.context.scene.collection.objects.link(obj)
+
+        obj.data.materials.append(mat)
+
+        for polygon in mesh.polygons:
+            polygon.use_smooth = True
+
+        thickness = obj.modifiers.new(
+            "Beard_Thickness",
+            "SOLIDIFY"
+        )
+
+        thickness.thickness = 0.006
+
+        objects.append(obj)
+
+        print("CONTINUOUS BEARD GENERATED")
+
 
     def stubble():
 
@@ -257,11 +295,11 @@ def create_facial_hair(
 
     elif style == "short_beard":
         beard(full=False)
-        smooth_beard()
+
 
     elif style == "full_beard":
         beard(full=True)
-        smooth_beard()
+
 
     elif style == "stubble":
         stubble()
@@ -272,4 +310,3 @@ def create_facial_hair(
     print("=" * 45)
 
     return objects
-

@@ -51,7 +51,8 @@ hair_mat.diffuse_color = (*color, 1)
 
 shader = hair_mat.node_tree.nodes.get("Principled BSDF")
 shader.inputs["Base Color"].default_value = (*color, 1)
-shader.inputs["Roughness"].default_value = 0.48
+shader.inputs["Roughness"].default_value = 0.78
+shader.inputs["Specular IOR Level"].default_value = 0.22
 
 # ===================================
 # REMOVE PREVIOUS HAIR
@@ -179,46 +180,72 @@ create_scalp()
 
 if args.style == "short":
 
-    for i in range(7):
+    for i in range(9):
 
-        x = (i - 3) * 0.15
+        x = (i - 4) * 0.115
 
         hair_piece(
             f"Short_{i}",
-            (x, -0.22, 3.94 - abs(x) * 0.3),
-            (0.16, 0.28, 0.14),
-            (10, i * 4 - 12, 0)
+            (
+                x,
+                -0.22,
+                3.94 - abs(x) * 0.28
+            ),
+            (0.105, 0.29, 0.105),
+            (15, -22 + i * 4, -12)
         )
 
-# ===================================
-# SIDE-SWEPT HAIRSTYLE
-# ===================================
+    for i in range(7):
+
+        x = (i - 3) * 0.14
+
+        hair_piece(
+            f"CrownLayer_{i}",
+            (
+                x,
+                0.02,
+                3.99 - abs(x) * 0.24
+            ),
+            (0.12, 0.25, 0.10),
+            (8, -15, -10)
+        )
 
 elif args.style == "side_swept":
 
     hair_piece(
         "Sweep_Main",
         (-0.08, -0.10, 3.98),
-        (0.58, 0.40, 0.23),
+        (0.55, 0.38, 0.18),
         (0, -12, 0)
     )
 
-    for i in range(5):
+    for i in range(8):
 
         hair_piece(
             f"Sweep_{i}",
             (
-                -0.32 + i * 0.14,
-                -0.34,
-                3.94 - i * 0.025
+                -0.38 + i * 0.105,
+                -0.30,
+                3.99 - i * 0.021
             ),
-            (0.28, 0.19, 0.13),
-            (0, -30, -15)
+            (0.24, 0.18, 0.095),
+            (5, -32, -20)
         )
 
-# ===================================
-# SPIKY HAIRSTYLE
-# ===================================
+    for i in range(5):
+
+        hair_piece(
+            f"Sweep_Crown_{i}",
+            (
+                -0.28 + i * 0.14,
+                0.04,
+                4.02 - i * 0.018
+            ),
+            (0.22, 0.24, 0.085),
+            (5, -25, -15)
+        )
+
+
 
 elif args.style == "spiky":
 
@@ -236,6 +263,66 @@ elif args.style == "spiky":
 # ===================================
 # SAVE AND RENDER
 # ===================================
+
+# Continuous sculpted hairstyle
+if args.style in ("short", "side_swept"):
+
+    pieces = [
+        obj for obj in scene.objects
+        if obj.name.startswith("Head_Hair_")
+        and obj.name != "Head_Hair_Scalp"
+        and obj.type == "MESH"
+    ]
+
+    if pieces:
+
+        bpy.ops.object.select_all(action="DESELECT")
+
+        for obj in pieces:
+            obj.select_set(True)
+
+        bpy.context.view_layer.objects.active = pieces[0]
+
+        bpy.ops.object.join()
+
+        hair = bpy.context.object
+        hair.name = "Head_Hair_Sculpted"
+
+        bpy.ops.object.transform_apply(
+            location=False,
+            rotation=True,
+            scale=True
+        )
+
+        remesh = hair.modifiers.new(
+            "Continuous_Hair_Surface",
+            "REMESH"
+        )
+
+        remesh.mode = "VOXEL"
+        remesh.voxel_size = 0.018
+
+        bpy.ops.object.modifier_apply(
+            modifier=remesh.name
+        )
+
+        smooth = hair.modifiers.new(
+            "Hair_Surface_Smoothing",
+            "SMOOTH"
+        )
+
+        smooth.factor = 0.65
+        smooth.iterations = 12
+
+        bpy.ops.object.modifier_apply(
+            modifier=smooth.name
+        )
+
+        for polygon in hair.data.polygons:
+            polygon.use_smooth = True
+
+        print("CONTINUOUS HAIRSTYLE GENERATED")
+
 
 destination = ASSETS / (
     f"character_advanced_{args.style}.blend"

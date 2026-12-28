@@ -183,14 +183,64 @@ recolor("Body_Collar", trim)
 if args.outfit == "casual":
 
     sphere(
+        "Body_Clothing_Hood",
+        (0, 0.17, 2.40),
+        (0.37, 0.29, 0.23),
+        shirt
+    )
+
+    sphere(
+        "Body_Clothing_HoodiePocket",
+        (0, -0.32, 1.73),
+        (0.29, 0.065, 0.14),
+        shirt
+    )
+
+    sphere(
+        "Body_Clothing_Waistband",
+        (0, 0, 1.48),
+        (0.38, 0.25, 0.055),
+        trim
+    )
+
+    for sign in (-1, 1):
+
+        cord(
+            f"Body_Clothing_Drawstring_{sign}",
+            [
+                (sign * 0.10, -0.23, 2.40),
+                (sign * 0.12, -0.34, 2.25),
+                (sign * 0.10, -0.37, 2.10)
+            ],
+            0.012,
+            white
+        )
+
+        cord(
+            f"Body_Clothing_PocketSeam_{sign}",
+            [
+                (sign * 0.13, -0.39, 1.82),
+                (sign * 0.24, -0.36, 1.70)
+            ],
+            0.009,
+            trim
+        )
+
+        sphere(
+            f"Body_Clothing_DrawstringTip_{sign}",
+            (sign * 0.10, -0.37, 2.10),
+            (0.015, 0.015, 0.035),
+            trim
+        )
+
+    sphere(
         "Body_Clothing_ChestLogo",
-        (0.18, -0.35, 2.12),
-        (0.075, 0.025, 0.075),
+        (0.23, -0.35, 2.17),
+        (0.045, 0.015, 0.045),
         white
     )
 
-
-# GAMER OUTFIT
+    print("DETAILED CASUAL HOODIE GENERATED")
 
 elif args.outfit == "gamer":
 
@@ -265,6 +315,48 @@ elif args.outfit == "gamer":
 # FORMAL OUTFIT
 
 elif args.outfit == "formal":
+
+    for sign in (-1, 1):
+
+        collar = sphere(
+            f"Body_Clothing_FormalCollar_{sign}",
+            (sign * 0.14, -0.25, 2.38),
+            (0.13, 0.045, 0.075),
+            shirt
+        )
+
+        collar.rotation_euler[1] = (
+            math.radians(sign * 35)
+        )
+
+    sphere(
+        "Body_Clothing_FormalChestPocket",
+        (0.24, -0.33, 2.10),
+        (0.115, 0.035, 0.095),
+        shirt
+    )
+
+    cord(
+        "Body_Clothing_FormalPocketSeam",
+        [
+            (0.13, -0.36, 2.17),
+            (0.35, -0.34, 2.17)
+        ],
+        0.009,
+        trim
+    )
+
+    cord(
+        "Body_Clothing_FormalShirtSeam",
+        [
+            (0, -0.39, 1.86),
+            (0, -0.36, 1.70),
+            (0, -0.29, 1.53)
+        ],
+        0.009,
+        trim
+    )
+
 
     tie = material("Formal_Tie", (0.55, 0.025, 0.04))
 

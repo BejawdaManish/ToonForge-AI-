@@ -231,6 +231,55 @@ def run_environment(config):
             lighting_report["gpu"]["render_samples"]
         )
 
+    # Stylized cartoon visual presentation
+    scene.render.use_freestyle = True
+    scene.render.line_thickness = 1.0
+
+    for layer in scene.view_layers:
+
+        layer.use_freestyle = True
+
+        settings = layer.freestyle_settings
+
+        if len(settings.linesets) == 0:
+            settings.linesets.new("Cartoon_Outlines")
+
+        for lineset in settings.linesets:
+
+            lineset.select_silhouette = True
+            lineset.select_border = True
+            lineset.select_crease = False
+            lineset.select_edge_mark = False
+            lineset.select_material_boundary = False
+            lineset.select_external_contour = True
+
+            if lineset.linestyle is None:
+
+                style = bpy.data.linestyles.get(
+                    "ToonForge_Cartoon_Outline"
+                )
+
+                if style is None:
+                    style = bpy.data.linestyles.new(
+                        "ToonForge_Cartoon_Outline"
+                    )
+
+                lineset.linestyle = style
+
+            style = lineset.linestyle
+
+            style.color = (0.035, 0.025, 0.025)
+            style.alpha = 0.85
+            style.thickness = 1.25
+
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
+    scene.view_settings.exposure = -0.25
+    scene.view_settings.gamma = 1.0
+
+    print("CARTOON OUTLINES ENABLED")
+    print("CARTOON COLOR GRADING ENABLED")
+
     scene.render.image_settings.file_format = "PNG"
 
     scene.render.threads_mode = "FIXED"

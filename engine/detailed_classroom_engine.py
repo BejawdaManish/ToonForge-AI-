@@ -46,6 +46,33 @@ class DetailedClassroomEngine:
             g.box("FloorSeam", (x * .85, 1, -.006),
                   (.012, 15, .008), dark_wood, 0)
 
+        # Side walls for cinematic camera coverage.
+
+        for side in (-1, 1):
+
+            x = side * 8.5
+
+            g.box(
+                "SideWall",
+                (x, -2.5, 6),
+                (.22, 14, 12),
+                wall
+            )
+
+            g.box(
+                "SideBaseboard",
+                (x - side * .16, -2.5, .15),
+                (.12, 14, .30),
+                cream
+            )
+
+            g.box(
+                "SideWallTrim",
+                (x - side * .16, -2.5, 5.5),
+                (.12, 14, .12),
+                cream
+            )
+
         # Detailed blackboard.
 
         g.box("BoardFrame", (0, 4.30, 3.40),

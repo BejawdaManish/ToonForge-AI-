@@ -53,7 +53,7 @@ def apply_perspective_cameras(scene, cameras, plan):
         }
 
     profiles = {
-        "wide": (28.0, 0.0, 0.12),
+        "wide": (35.0, 0.0, 0.06),
         "medium": (42.0, 18.0, 0.04),
         "close": (55.0, 28.0, 0.02),
         "reaction": (50.0, 38.0, 0.06),
@@ -80,7 +80,7 @@ def apply_perspective_cameras(scene, cameras, plan):
             ) / 2
 
             target = center.copy()
-            target.z *= 0.55
+            target.z *= 0.65
 
             spread = abs(
                 heads["A"]["center"].x
@@ -93,8 +93,8 @@ def apply_perspective_cameras(scene, cameras, plan):
             )
 
             height = max(
-                center.z * 1.45,
-                width * 1.18 / aspect
+                center.z * 1.35,
+                width * 1.10 / aspect
             )
 
             direction = Vector((0, -1, elevation))
@@ -106,9 +106,16 @@ def apply_perspective_cameras(scene, cameras, plan):
             target = head["center"].copy()
             size = head["size"]
 
-            sign = -1 if speaker == "A" else 1
+            sign = 1 if speaker == "A" else -1
 
-            radians = math.radians(angle * sign)
+            effective_angle = {
+                "medium": 12.0,
+                "close": 18.0,
+                "reaction": 22.0,
+                "side": 45.0
+            }.get(shot_type, angle)
+
+            radians = math.radians(effective_angle * sign)
 
             direction = Vector((
                 math.sin(radians),
@@ -221,8 +228,8 @@ def apply_perspective_cameras(scene, cameras, plan):
             )
 
             camera.location = foreground + Vector((
-                0.35 if speaker == "A" else -0.35,
-                -2.1,
+                0.65 if speaker == "A" else -0.65,
+                -2.8,
                 0.35
             ))
 
@@ -246,7 +253,7 @@ def apply_perspective_cameras(scene, cameras, plan):
 
         camera["toonforge_shot_type"] = shot_type
         camera["toonforge_base_lens"] = lens
-        camera["toonforge_view_angle"] = angle
+        camera["toonforge_view_angle"] = effective_angle if speaker in ("A", "B") else angle
 
         print(
             "CINEMATIC PERSPECTIVE:",

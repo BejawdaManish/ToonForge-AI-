@@ -65,7 +65,7 @@ def create_glasses(style="round"):
     ]:
 
         x = sign * 0.25
-        y = -0.71
+        y = -0.64
         z = 3.32
 
         points = []
@@ -90,13 +90,13 @@ def create_glasses(style="round"):
             points.append((
                 x + 0.205 * c,
                 y,
-                z + 0.255 * s
+                z + 0.180 * s
             ))
 
         frame = create_curve(
             f"Head_Accessory_Glasses_{side}",
             points,
-            0.022,
+            0.013,
             mat,
             closed=True
         )
@@ -110,7 +110,7 @@ def create_glasses(style="round"):
                 (sign * 0.64, -0.40, z),
                 (sign * 0.69, 0.0, z)
             ],
-            0.022,
+            0.013,
             mat
         )
 
@@ -119,11 +119,11 @@ def create_glasses(style="round"):
     bridge = create_curve(
         "Head_Accessory_Glasses_Bridge",
         [
-            (-0.045, -0.71, 3.32),
-            (0.0, -0.73, 3.36),
-            (0.045, -0.71, 3.32)
+            (-0.045, -0.64, 3.32),
+            (0.0, -0.66, 3.36),
+            (0.045, -0.64, 3.32)
         ],
-        0.022,
+        0.013,
         mat
     )
 
