@@ -80,7 +80,7 @@ def apply_perspective_cameras(scene, cameras, plan):
             ) / 2
 
             target = center.copy()
-            target.z *= 0.65
+            target.z *= 0.67
 
             spread = abs(
                 heads["A"]["center"].x
@@ -94,7 +94,7 @@ def apply_perspective_cameras(scene, cameras, plan):
 
             height = max(
                 center.z * 1.35,
-                width * 1.10 / aspect
+                width * 1.05 / aspect
             )
 
             direction = Vector((0, -1, elevation))
@@ -259,7 +259,7 @@ def apply_perspective_cameras(scene, cameras, plan):
             "CINEMATIC PERSPECTIVE:",
             camera.name,
             "LENS:", lens,
-            "ANGLE:", angle
+            "ANGLE:", camera["toonforge_view_angle"]
         )
 
     scene.frame_set(scene.frame_start)

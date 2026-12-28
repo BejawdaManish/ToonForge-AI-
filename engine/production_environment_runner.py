@@ -231,6 +231,112 @@ def run_environment(config):
             lighting_report["gpu"]["render_samples"]
         )
 
+    # Character cel shading
+    cel_materials = {}
+
+    for obj in scene.objects:
+
+        if obj.type != "MESH":
+            continue
+
+        if not obj.name.startswith(("A__", "B__")):
+            continue
+
+        for slot in obj.material_slots:
+
+            material = slot.material
+
+            if material is None or not material.use_nodes:
+                continue
+
+            name = material.name.lower()
+
+            if not any(token in name for token in (
+                "skin", "hair", "outfit"
+            )):
+                continue
+
+            if material.name in cel_materials:
+                slot.material = cel_materials[material.name]
+                continue
+
+            original_name = material.name
+            toon = material.copy()
+            toon.name = original_name + "_Cel"
+
+            nodes = toon.node_tree.nodes
+            links = toon.node_tree.links
+
+            principled = next(
+                (n for n in nodes
+                 if n.type == "BSDF_PRINCIPLED"),
+                None
+            )
+
+            if principled is None:
+                bpy.data.materials.remove(toon)
+                continue
+
+            base = tuple(
+                principled.inputs["Base Color"].default_value
+            )
+
+            nodes.clear()
+
+            diffuse = nodes.new("ShaderNodeBsdfDiffuse")
+            diffuse.inputs["Color"].default_value = (
+                0.8, 0.8, 0.8, 1.0
+            )
+
+            shader_rgb = nodes.new("ShaderNodeShaderToRGB")
+            ramp = nodes.new("ShaderNodeValToRGB")
+            emission = nodes.new("ShaderNodeEmission")
+            output = nodes.new("ShaderNodeOutputMaterial")
+
+            ramp.color_ramp.interpolation = "CONSTANT"
+
+            def shade(factor):
+                return tuple(
+                    min(1.0, c * factor)
+                    for c in base[:3]
+                ) + (1.0,)
+
+            elements = ramp.color_ramp.elements
+
+            elements[0].position = 0.0
+            elements[0].color = shade(0.58)
+
+            elements[1].position = 0.72
+            elements[1].color = shade(1.10)
+
+            middle = elements.new(0.32)
+            middle.color = shade(0.85)
+
+            links.new(
+                diffuse.outputs["BSDF"],
+                shader_rgb.inputs["Shader"]
+            )
+
+            links.new(
+                shader_rgb.outputs["Color"],
+                ramp.inputs["Fac"]
+            )
+
+            links.new(
+                ramp.outputs["Color"],
+                emission.inputs["Color"]
+            )
+
+            links.new(
+                emission.outputs["Emission"],
+                output.inputs["Surface"]
+            )
+
+            cel_materials[original_name] = toon
+            slot.material = toon
+
+    print("CEL SHADED MATERIALS:", len(cel_materials))
+
     # Stylized cartoon visual presentation
     scene.render.use_freestyle = True
     scene.render.line_thickness = 1.0
@@ -268,9 +374,9 @@ def run_environment(config):
 
             style = lineset.linestyle
 
-            style.color = (0.035, 0.025, 0.025)
-            style.alpha = 0.85
-            style.thickness = 1.25
+            style.color = (0.015, 0.012, 0.012)
+            style.alpha = 0.95
+            style.thickness = 2.0
 
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.look = "None"

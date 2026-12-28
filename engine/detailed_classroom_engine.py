@@ -46,6 +46,17 @@ class DetailedClassroomEngine:
             g.box("FloorSeam", (x * .85, 1, -.006),
                   (.012, 15, .008), dark_wood, 0)
 
+        # Horizontal classroom tile divisions.
+
+        for y in range(-8, 5):
+
+            g.box(
+                "FloorCrossSeam",
+                (0, y * .85, -.006),
+                (14.45, .012, .008),
+                dark_wood, 0
+            )
+
         # Side walls for cinematic camera coverage.
 
         for side in (-1, 1):
@@ -235,5 +246,53 @@ class DetailedClassroomEngine:
             g.sphere("PosterDecoration",
                      (x, 4.19, 3.60),
                      (.18, .025, .18), color)
+
+        # Additional illustrated classroom details.
+
+        panel = g.material(
+            "ClassroomLowerWall",
+            (.38, .58, .56)
+        )
+
+        g.box(
+            "LowerWallPanel",
+            (0, 4.35, 1.05),
+            (16.5, .035, 1.85),
+            panel
+        )
+
+        for x, title, color in (
+            (-2.0, "LEARN", blue),
+            (0.0, "CREATE", red),
+            (2.0, "EXPLORE", green)
+        ):
+
+            g.box(
+                "UpperPosterFrame",
+                (x, 4.31, 6.45),
+                (1.45, .12, 1.05),
+                wood
+            )
+
+            g.box(
+                "UpperPosterPaper",
+                (x, 4.23, 6.45),
+                (1.32, .04, .92),
+                cream
+            )
+
+            g.text(
+                "UpperPosterTitle",
+                title,
+                (x, 4.19, 6.70),
+                color, .18
+            )
+
+            g.sphere(
+                "UpperPosterSymbol",
+                (x, 4.18, 6.30),
+                (.20, .025, .20),
+                color
+            )
 
         return g.summary()
