@@ -208,9 +208,9 @@ class DetailedOutdoorEngine:
         # Background buildings
 
         for x, height, color, label in (
-            (-6.0, 6.5, (.76, .49, .36), "CAFE"),
-            (0, 7.5, (.54, .69, .78), "CITY MART"),
-            (6.0, 6.0, (.78, .72, .48), "BOOK SHOP")
+            (-6.0, 6.5, (.85, .38, .20), "CAFE"),
+            (0, 7.5, (.22, .52, .78), "CITY MART"),
+            (6.0, 6.0, (.85, .65, .22), "BOOK SHOP")
         ):
 
             DetailedOutdoorEngine.building(
@@ -221,8 +221,8 @@ class DetailedOutdoorEngine:
 
             DetailedOutdoorEngine.streetlamp(g, x, 3.2)
 
-        DetailedOutdoorEngine.tree(g, -8.5, 4.2)
-        DetailedOutdoorEngine.tree(g, 8.5, 4.2)
+        DetailedOutdoorEngine.tree(g, -3.2, 4.6, 4.0)
+        DetailedOutdoorEngine.tree(g, 3.2, 4.6, 3.8)
 
         return g.summary()
 
