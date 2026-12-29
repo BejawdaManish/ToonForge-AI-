@@ -263,3 +263,167 @@ def plan_scene_locomotion(story, manifest):
         "personality_movement": True,
         "emotion_movement": False
     }]
+
+
+SCENE_TRANSITIONS = (
+    "cut",
+    "dissolve",
+    "fade",
+    "wipe",
+)
+
+
+def plan_scene_transitions(story):
+
+    validate_multiscene_story(story)
+
+    scenes = story["scenes"]
+    transitions = []
+
+    for index in range(1, len(scenes)):
+
+        previous = scenes[index - 1]
+        current = scenes[index]
+
+        transition = current.get(
+            "transition", "cut"
+        )
+
+        if transition not in SCENE_TRANSITIONS:
+            raise ValueError(
+                f"Unsupported transition: {transition}"
+            )
+
+        duration_frames = current.get(
+            "transition_frames",
+            0 if transition == "cut" else 6
+        )
+
+        if type(duration_frames) is not int:
+            raise ValueError(
+                "Transition duration must be an integer"
+            )
+
+        if transition == "cut":
+
+            if duration_frames != 0:
+                raise ValueError(
+                    "Cut must have zero transition frames"
+                )
+
+        elif not 3 <= duration_frames <= 15:
+
+            raise ValueError(
+                "Transition requires 3 to 15 frames"
+            )
+
+        transitions.append({
+            "from_scene": previous["id"],
+            "to_scene": current["id"],
+            "from_environment": previous["environment"],
+            "to_environment": current["environment"],
+            "transition": transition,
+            "duration_frames": duration_frames,
+            "preserve_audio": True,
+            "preserve_subtitle_timing": True
+        })
+
+    return transitions
+
+
+def build_scene_transition_filters(story, scene_frames, fps=30):
+
+    transitions = plan_scene_transitions(story)
+
+    if len(scene_frames) != len(story["scenes"]):
+        raise ValueError("Scene frame count mismatch")
+
+    if fps <= 0:
+        raise ValueError("Invalid FPS")
+
+    filters = []
+    labels = []
+
+    transition_modes = {
+        "dissolve": "fade",
+        "fade": "fadeblack",
+        "wipe": "wipeleft"
+    }
+
+    for index, frames in enumerate(scene_frames):
+
+        if type(frames) is not int or frames <= 0:
+            raise ValueError("Invalid scene frame count")
+
+        filters.append(
+            f"[{index}:v]fps={fps},"
+            f"settb=1/{fps},"
+            f"setpts=PTS-STARTPTS,"
+            f"format=yuv420p[src{index}]"
+        )
+
+        outgoing = (
+            index < len(transitions)
+            and transitions[index]["transition"] != "cut"
+        )
+
+        if outgoing:
+
+            filters.append(
+                f"[src{index}]split=2"
+                f"[main{index}][tail{index}]"
+            )
+
+        else:
+
+            filters.append(
+                f"[src{index}]null[main{index}]"
+            )
+
+        if index == 0:
+
+            labels.append("[main0]")
+            continue
+
+        transition = transitions[index - 1]
+        mode = transition["transition"]
+        duration = transition["duration_frames"]
+
+        if mode == "cut":
+
+            labels.append(f"[main{index}]")
+            continue
+
+        if duration >= frames:
+            raise ValueError(
+                "Transition exceeds scene duration"
+            )
+
+        previous = index - 1
+        previous_frames = scene_frames[previous]
+
+        filters.append(
+            f"[tail{previous}]"
+            f"trim=start_frame={previous_frames - 1},"
+            f"setpts=PTS-STARTPTS,"
+            f"tpad=stop_mode=clone:stop={duration}"
+            f"[hold{index}]"
+        )
+
+        filters.append(
+            f"[hold{index}][main{index}]"
+            f"xfade=transition={transition_modes[mode]}:"
+            f"duration={duration / fps:.9f}:offset=0,"
+            f"trim=end_frame={frames},"
+            f"setpts=PTS-STARTPTS"
+            f"[scene{index}]"
+        )
+
+        labels.append(f"[scene{index}]")
+
+    filters.append(
+        "".join(labels)
+        + f"concat=n={len(labels)}:v=1:a=0[combined]"
+    )
+
+    return ";".join(filters)
