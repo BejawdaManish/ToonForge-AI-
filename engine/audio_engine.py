@@ -478,10 +478,23 @@ def process_line(index, line, folder, ffmpeg, speech_folder=None, enhance=False)
 # COMPLETE AUDIO PIPELINE
 # =====================================
 
-def generate_audio(dialogue, folder, speech_folder=None, enhance=False):
+def generate_audio(
+    dialogue,
+    folder,
+    speech_folder=None,
+    enhance=False,
+    silent_frames=None
+):
 
     if not dialogue:
-        raise ValueError("No dialogue provided")
+        if type(silent_frames) is not int or silent_frames <= 0:
+            raise ValueError(
+                "Silent scenes require a positive frame count"
+            )
+    elif silent_frames is not None:
+        raise ValueError(
+            "Silent frame count is only valid without dialogue"
+        )
 
     import os
 
@@ -520,7 +533,7 @@ def generate_audio(dialogue, folder, speech_folder=None, enhance=False):
             len(dialogue)
         )
 
-    ffmpeg = validate_tools()
+    ffmpeg = validate_tools() if dialogue else None
 
     folder.mkdir(parents=True, exist_ok=True)
 
@@ -644,9 +657,12 @@ def generate_audio(dialogue, folder, speech_folder=None, enhance=False):
 
     # Pad audio to an exact video frame boundary.
 
-    total_frames = math.ceil(
-        cursor * FPS / SAMPLE_RATE
-    )
+    if not dialogue:
+        total_frames = silent_frames
+    else:
+        total_frames = math.ceil(
+            cursor * FPS / SAMPLE_RATE
+        )
 
     target_samples = round(
         total_frames * SAMPLE_RATE / FPS

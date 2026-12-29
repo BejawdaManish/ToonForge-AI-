@@ -15,7 +15,7 @@ import dialogue_sync_engine
 
 from production_config import ProductionConfig
 from natural_animation_config import NaturalAnimationConfig
-from production_story_engine import validate_story
+from multiscene_story_structure import validate_production_story as validate_story
 
 from production_animation_engine import (
     build_production_animation
@@ -74,8 +74,8 @@ def run_production_animation(config):
         for character in cast["characters"]
     ]
 
-    if len(characters) != 2:
-        raise RuntimeError("Expected two characters")
+    if len(characters) not in (1, 2):
+        raise RuntimeError("Expected one or two characters")
 
     for character in cast["characters"]:
 
@@ -125,8 +125,8 @@ def run_production_animation(config):
                     f"Story and audio mismatch: {key}"
                 )
 
-    if set(a for a, _ in characters) != set(
-        manifest["speakers"]
+    if not set(manifest["speakers"]).issubset(
+        a for a, _ in characters
     ):
         raise RuntimeError("Cast and audio mismatch")
 

@@ -62,6 +62,17 @@ def verify_spacing(
     rearrange=True
 ):
 
+    if len(actors) == 1:
+        return {
+            "collision_frames": 0,
+            "minimum_horizontal_gap": None,
+            "requested_conversational_gap": None,
+            "adaptive_repositioning": False,
+            "preferred_gap_satisfied": True,
+            "pair_checks": 0,
+            "applicable": False
+        }
+
     preferred_gap = max(
         [SAFETY_GAP] + [
             actor.get(
@@ -125,8 +136,8 @@ def build_production_animation(
     characters = list(characters)
 
     require(
-        len(characters) >= 2,
-        "At least two characters are required"
+        len(characters) >= 1,
+        "At least one character is required"
     )
 
     actor_ids = [
@@ -139,7 +150,7 @@ def build_production_animation(
     )
 
     require(
-        set(actor_ids) == set(manifest["speakers"]),
+        set(manifest["speakers"]).issubset(actor_ids),
         "Cast and audio speakers do not match"
     )
 
@@ -206,6 +217,7 @@ def build_production_animation(
             "0"
         ) == "1"
         and not locomotion_instructions
+        and len(actors) > 1
     )
 
     conversational_distance = (
@@ -214,6 +226,7 @@ def build_production_animation(
             "0"
         ) == "1"
         and not locomotion_instructions
+        and len(actors) > 1
     )
 
     placement_gap = 1.0
@@ -711,19 +724,28 @@ def build_production_animation(
 
     print("STAGE 7: ACTIVE SPEAKER GAZE")
 
-    report["gaze"] = animate_multi_character_gaze(
-        scene,
-        actors,
-        manifest,
-        timeline,
-        active_speaker_awareness=True
-    )
+    if len(actors) > 1:
+        report["gaze"] = animate_multi_character_gaze(
+            scene,
+            actors,
+            manifest,
+            timeline,
+            active_speaker_awareness=True
+        )
+    else:
+        report["gaze"] = {
+            "actors": len(actors),
+            "frames": total,
+            "applicable": False,
+            "status": "SKIPPED_SOLO",
+            "failed": 0
+        }
 
     print("STAGE 8: FINAL VERIFICATION")
 
     audit_gestures(scene, actors, "06_final")
 
-    if locomotion.walking_actors():
+    if len(actors) > 1 and locomotion.walking_actors():
 
         from locomotion_collision_engine import (
             verify_locomotion_spacing

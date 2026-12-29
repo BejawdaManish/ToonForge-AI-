@@ -256,8 +256,20 @@ def animate_dialogue(
     fps = manifest["fps"]
     total = manifest["total_frames"]
 
+    if not isinstance(speaker, str) or not speaker.strip():
+        raise ValueError("Invalid actor identifier")
+
     if speaker not in manifest["speakers"]:
-        raise ValueError(f"Unknown speaker: {speaker}")
+
+        if any(line["speaker"] == speaker for line in timeline):
+            raise ValueError(
+                f"Unregistered speaking actor: {speaker}"
+            )
+
+        if any(cue["speaker"] == speaker for cue in cues):
+            raise ValueError(
+                f"Unexpected mouth cues for silent actor: {speaker}"
+            )
 
     scene.frame_start = 1
     scene.frame_end = total

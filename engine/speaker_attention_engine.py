@@ -99,10 +99,16 @@ class SpeakerAttentionEngine:
                 if other_id != actor_id
             ]
 
-            share = self_weight / len(others)
+            if others:
 
-            for other_id in others:
-                weights[other_id] += share
+                share = self_weight / len(others)
+
+                for other_id in others:
+                    weights[other_id] += share
+
+            else:
+
+                weights[None] += self_weight
         else:
             weights[None] += self_weight
 

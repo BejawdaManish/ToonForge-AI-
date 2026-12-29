@@ -7,8 +7,8 @@ class ActiveSpeakerEngine:
 
         self.actor_ids = tuple(actor_ids)
 
-        if len(self.actor_ids) < 2:
-            raise ValueError("At least two actors required")
+        if not self.actor_ids:
+            raise ValueError("At least one actor required")
 
         if len(set(self.actor_ids)) != len(self.actor_ids):
             raise ValueError("Duplicate actor IDs")

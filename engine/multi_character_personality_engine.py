@@ -120,7 +120,10 @@ def animate_multi_character(
     if len(set(actor_ids)) != len(actor_ids):
         raise ValueError("Duplicate actor IDs")
 
-    if set(actor_ids) != set(manifest["speakers"]):
+    if not actor_ids:
+        raise ValueError("At least one actor is required")
+
+    if not set(manifest["speakers"]).issubset(actor_ids):
         raise ValueError("Actor and speaker mismatch")
 
     for actor in actors:

@@ -7,7 +7,7 @@ from pathlib import Path
 import audio_engine as engine
 
 from production_config import ProductionConfig
-from production_story_engine import validate_story
+from multiscene_story_structure import validate_production_story as validate_story
 from manual_voice_engine import resolve_manual_voices
 
 
@@ -103,7 +103,15 @@ def generate_production_audio(config):
     actual_backend = requested_backend
     fallback_reason = None
 
-    if requested_backend == "indic-parler":
+    if not story["dialogue"]:
+
+        manifest = engine.generate_audio(
+            dialogue=[],
+            folder=config.audio,
+            silent_frames=story["silent_frames"]
+        )
+
+    elif requested_backend == "indic-parler":
 
         with tempfile.TemporaryDirectory(
             prefix="parler_",
@@ -339,7 +347,7 @@ def generate_production_audio(config):
     )
     manifest["strict_voice_selection"] = custom_voices is not None
 
-    if config.expressive:
+    if config.expressive and story["dialogue"]:
 
         from audio_mixing_engine import mix_audio
 
@@ -398,10 +406,18 @@ def generate_production_audio(config):
     if manifest["total_lines"] != len(story["dialogue"]):
         raise RuntimeError("Dialogue count mismatch")
 
-    if manifest["total_cues"] <= 0:
-        raise RuntimeError("No mouth cues generated")
+    expected_speakers = sorted({
+        line["speaker"]
+        for line in story["dialogue"]
+    })
 
-    if manifest["speakers"] != ["A", "B"]:
+    if story["dialogue"]:
+        if manifest["total_cues"] <= 0:
+            raise RuntimeError("No mouth cues generated")
+    elif manifest["total_cues"] != 0:
+        raise RuntimeError("Unexpected silent scene mouth cues")
+
+    if manifest["speakers"] != expected_speakers:
         raise RuntimeError("Speaker mismatch")
 
     print("=" * 60)

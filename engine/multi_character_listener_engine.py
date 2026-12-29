@@ -429,8 +429,20 @@ def animate_multi_character_listeners(
 
                 counts["protected_checks"] += 1
 
-    assert counts["active_reaction_frames"] > 0
-    assert counts["changed_frames"] > 0
+    if len(actors) == 1 or not lines:
+
+        assert counts["active_reaction_frames"] == 0
+        assert counts["changed_frames"] == 0
+
+    elif any(system["events"] for system in systems.values()):
+
+        assert counts["active_reaction_frames"] > 0
+        assert counts["changed_frames"] > 0
+
+    else:
+
+        assert counts["active_reaction_frames"] == 0
+        assert counts["changed_frames"] == 0
 
     assert (
         counts["speaker_frames"]

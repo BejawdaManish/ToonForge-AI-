@@ -362,7 +362,16 @@ def run_quality_control(config):
         check(
             "Animation collision safety",
             animation["collision_frames"] == 0
-            and animation["minimum_safe_gap"] >= 0.2499,
+            and (
+                (
+                    animation["actors"] == 1
+                    and animation["minimum_safe_gap"] is None
+                )
+                or (
+                    animation["minimum_safe_gap"] is not None
+                    and animation["minimum_safe_gap"] >= 0.2499
+                )
+            ),
             "animation"
         )
 

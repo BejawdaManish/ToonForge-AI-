@@ -1,4 +1,4 @@
-﻿from copy import deepcopy
+from copy import deepcopy
 
 from production_config import ENVIRONMENTS
 from production_story_engine import (
@@ -167,3 +167,53 @@ def upgrade_legacy_story(story, language="en"):
     validate_multiscene_story(upgraded)
 
     return upgraded
+
+
+def validate_production_scene(story, language):
+
+    if story.get("scene_mode") is not True:
+        raise ValueError("Explicit scene mode required")
+
+    if story.get("language") != language:
+        raise ValueError("Scene language mismatch")
+
+    validate_multiscene_story({
+        "version": "2.0",
+        "title": story.get("title"),
+        "language": language,
+        "characters": [
+            {"id": "A", "role": "Speaker A"},
+            {"id": "B", "role": "Speaker B"},
+        ],
+        "scenes": [{
+            "id": story.get("scene_id"),
+            "environment": story.get("environment"),
+            "description": story.get("description"),
+            "characters": story.get("scene_characters"),
+            "dialogue": story.get("dialogue"),
+        }],
+    })
+
+    if not story["dialogue"]:
+
+        frames = story.get("silent_frames")
+
+        if type(frames) is not int or frames <= 0:
+            raise ValueError(
+                "Silent scene requires positive frame count"
+            )
+
+    elif "silent_frames" in story:
+        raise ValueError(
+            "Speaking scene cannot specify silent frames"
+        )
+
+    return True
+
+
+def validate_production_story(story, language):
+
+    if story.get("scene_mode") is True:
+        return validate_production_scene(story, language)
+
+    return validate_story(story, language)

@@ -32,7 +32,7 @@ def validate_shared_timeline(
     if len(actor_ids) != len(set(actor_ids)):
         raise RuntimeError("Duplicate actor IDs")
 
-    if set(actor_ids) != set(manifest["speakers"]):
+    if not set(manifest["speakers"]).issubset(actor_ids):
         raise RuntimeError("Speaker mismatch")
 
     fps = manifest["fps"]
@@ -50,6 +50,14 @@ def validate_shared_timeline(
 
     if len(timeline) != manifest["total_lines"]:
         raise RuntimeError("Dialogue count mismatch")
+
+    expected_speakers = sorted({
+        line["speaker"]
+        for line in timeline
+    })
+
+    if manifest["speakers"] != expected_speakers:
+        raise RuntimeError("Timeline speaker mismatch")
 
     if len(cues) != manifest["total_cues"]:
         raise RuntimeError("Cue count mismatch")
