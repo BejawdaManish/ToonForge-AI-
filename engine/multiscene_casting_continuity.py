@@ -186,3 +186,114 @@ def prepare_multiscene_production(story, casting, silent_frames=90):
         "personalities": personalities,
         "scenes": prepared_scenes,
     }
+
+
+def prepare_multiscene_episodes(
+    story,
+    casting,
+    episode_prefix,
+    silent_frames=90
+):
+
+    import json
+
+    from production_config import ProductionConfig
+
+    prepared = prepare_multiscene_production(
+        story,
+        casting,
+        silent_frames=silent_frames
+    )
+
+    episodes = []
+    pending = []
+
+    for index, scene in enumerate(
+        prepared["scenes"], start=1
+    ):
+
+        episode_id = f"{episode_prefix}_{index:03d}"
+
+        config = ProductionConfig(
+            episode_id=episode_id,
+            language=prepared["language"],
+            voice_backend=prepared["voice_backend"]
+        )
+
+        if config.root.exists():
+            raise FileExistsError(
+                f"Episode already exists: {config.root}"
+            )
+
+        characters = deepcopy(
+            scene["casting"]["characters"]
+        )
+
+        for character in characters:
+            character["actor_id"] = character["speaker"]
+
+        manifest = {
+            "project": "ToonForge-AI",
+            "version": "2.0",
+            "episode": episode_id,
+            "episode_id": episode_id,
+            "scene_id": scene["scene_id"],
+            "title": story["title"],
+            "language": prepared["language"],
+            "environment": scene["story"]["environment"],
+            "voice_backend": prepared["voice_backend"],
+            "prompt": scene["story"]["description"],
+            "total_characters": len(characters),
+            "characters": characters
+        }
+
+        pending.append(
+            (config, scene, manifest)
+        )
+
+    for config, scene, manifest in pending:
+
+        config.prepare()
+
+        for destination, data in (
+            (config.story, scene["story"]),
+            (config.cast, manifest)
+        ):
+
+            temporary = destination.with_suffix(".tmp")
+
+            temporary.write_text(
+                json.dumps(
+                    data,
+                    indent=4,
+                    ensure_ascii=False
+                ),
+                encoding="utf-8"
+            )
+
+            temporary.replace(destination)
+
+        episodes.append({
+            "episode": config.episode_id,
+            "scene_id": scene["scene_id"],
+            "environment": scene["story"]["environment"],
+            "characters": manifest["total_characters"],
+            "dialogues": len(scene["story"]["dialogue"]),
+            "story": str(config.story),
+            "casting": str(config.cast)
+        })
+
+        print(
+            "PREPARED:", config.episode_id,
+            "|", scene["story"]["environment"],
+            "| CHARACTERS:", manifest["total_characters"]
+        )
+
+    return {
+        "status": "PREPARED",
+        "title": story["title"],
+        "language": prepared["language"],
+        "voice_backend": prepared["voice_backend"],
+        "episodes": episodes,
+        "total_scenes": len(episodes)
+    }
