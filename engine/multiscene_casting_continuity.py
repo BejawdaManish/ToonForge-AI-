@@ -104,3 +104,85 @@ def build_multiscene_casting(story, casting):
         "registry": registry,
         "scenes": scene_casting,
     }
+
+
+def prepare_multiscene_production(story, casting, silent_frames=90):
+
+    from multiscene_story_structure import validate_production_story
+    from character_voice_personality_engine import (
+        CharacterVoicePersonalityEngine,
+    )
+
+    if type(silent_frames) is not int or silent_frames <= 0:
+        raise ValueError("Invalid silent scene duration")
+
+    continuity = build_multiscene_casting(story, casting)
+
+    registry = continuity["registry"]
+
+    cast = {
+        speaker: entry["character_id"]
+        for speaker, entry in registry.items()
+    }
+
+    voices = {
+        speaker: entry["voice_model"]
+        for speaker, entry in registry.items()
+    }
+
+    personalities = CharacterVoicePersonalityEngine.resolve_cast(cast)
+
+    for speaker, entry in registry.items():
+
+        if personalities[speaker] != entry["personality"]:
+            raise ValueError(
+                f"Character personality mismatch: {speaker}"
+            )
+
+    prepared_scenes = []
+
+    for scene, scene_casting in zip(
+        story["scenes"],
+        continuity["scenes"]
+    ):
+
+        production_story = {
+            "scene_mode": True,
+            "scene_id": scene["id"],
+            "title": story["title"],
+            "language": story["language"],
+            "environment": scene["environment"],
+            "description": scene["description"],
+            "scene_characters": deepcopy(scene["characters"]),
+            "dialogue": deepcopy(scene["dialogue"]),
+            "cast": deepcopy(cast),
+            "voices": deepcopy(voices),
+        }
+
+        if not production_story["dialogue"]:
+
+            production_story["silent_frames"] = scene.get(
+                "silent_frames",
+                silent_frames
+            )
+
+        validate_production_story(
+            production_story,
+            story["language"]
+        )
+
+        prepared_scenes.append({
+            "scene_id": scene["id"],
+            "story": production_story,
+            "casting": deepcopy(scene_casting),
+        })
+
+    return {
+        "status": "PASSED",
+        "title": story["title"],
+        "language": story["language"],
+        "voice_backend": continuity["voice_backend"],
+        "registry": deepcopy(registry),
+        "personalities": personalities,
+        "scenes": prepared_scenes,
+    }
