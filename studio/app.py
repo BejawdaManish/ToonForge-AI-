@@ -1,3 +1,20 @@
+import os
+
+# ToonForge V8 production visual defaults.
+os.environ.update({
+    "TOONFORGE_PERSPECTIVE_CAMERA": "1",
+    "TOONFORGE_DETAILED_ENVIRONMENT": "1",
+    "TOONFORGE_INTELLIGENT_ENVIRONMENT": "1",
+    "TOONFORGE_ADVANCED_MATERIALS": "1",
+    "TOONFORGE_PROCEDURAL_TEXTURES": "1",
+    "TOONFORGE_CINEMATIC_LIGHTING": "1",
+    "TOONFORGE_LIGHTING_MOOD": "neutral",
+    "TOONFORGE_LIGHTING_SEPARATION": "balanced",
+    "TOONFORGE_LIGHTING_GPU_PROFILE": "balanced",
+    "TOONFORGE_OUTLINE_MODE": "freestyle",
+    "TOONFORGE_NVENC": "1"
+})
+
 from pathlib import Path
 import streamlit as st
 from components.dialogue_editor import render_story_editor
@@ -222,6 +239,39 @@ elif page == "Create Video":
         st.write("30 FPS")
 
     st.divider()
+    st.subheader("Visual Style")
+
+    st.success("V8 Cinematic Cartoon")
+
+    c1, c2, c3 = st.columns(3)
+
+    with c1:
+        st.caption("Character Rendering")
+        st.write("Cel-shaded cartoon")
+
+    with c2:
+        st.caption("Camera System")
+        st.write("Cinematic perspective")
+
+    with c3:
+        st.caption("Outline Style")
+        st.write("Freestyle")
+
+    with st.expander("Rendering Configuration"):
+
+        st.write("Resolution: 720 x 1280")
+        st.write("Frame rate: 30 FPS")
+        st.write("Lighting: Cinematic")
+        st.write("Environment: Detailed")
+        st.write("Rendering profile: Balanced")
+        st.write("Encoding: NVIDIA NVENC with CPU fallback")
+
+        st.caption(
+            "Visual quality is prioritized over rendering speed."
+        )
+
+    st.divider()
+
     st.subheader("Subtitle Style")
 
     subtitle_story = st.session_state.get("studio_story")
@@ -375,4 +425,17 @@ elif page == "Settings":
     st.write("Studio Version: 2.0")
     st.write("Execution Mode: Local")
 
-    st.info("Advanced settings will be added later.")
+    st.subheader("Production Visual Configuration")
+
+    st.write("Visual Style: V8 Cinematic Cartoon")
+    st.write("Character Shading: Cel Shading")
+    st.write("Outlines: Freestyle")
+    st.write("Cinematic Cameras: Enabled")
+    st.write("Detailed Environments: Enabled")
+    st.write("Advanced Materials: Enabled")
+    st.write("Hardware Encoding: NVIDIA with CPU fallback")
+
+    st.info(
+        "Production visual settings are automatically "
+        "configured when Studio starts."
+    )

@@ -150,6 +150,93 @@ def render_episode(config, reuse_frames=None):
 
         scene.eevee.taa_render_samples = 32
 
+    # Optional fast compositor-based cartoon outlines.
+    import os
+
+    outline_mode = os.environ.get(
+        "TOONFORGE_OUTLINE_MODE", "freestyle"
+    ).lower()
+
+    if outline_mode == "fast":
+
+        scene.render.use_freestyle = False
+        scene.render.use_compositing = True
+        scene.use_nodes = True
+
+        tree = scene.node_tree
+        tree.nodes.clear()
+
+        nodes = tree.nodes
+        links = tree.links
+
+        layers = nodes.new("CompositorNodeRLayers")
+        layers.location = (-600, 100)
+
+        edge = nodes.new("CompositorNodeFilter")
+        edge.filter_type = "SOBEL"
+        edge.location = (-350, -100)
+
+        links.new(
+            layers.outputs["Image"],
+            edge.inputs["Image"]
+        )
+
+        grayscale = nodes.new("CompositorNodeRGBToBW")
+        grayscale.location = (-150, -100)
+
+        links.new(
+            edge.outputs["Image"],
+            grayscale.inputs[0]
+        )
+
+        strength = nodes.new("CompositorNodeMath")
+        strength.operation = "MULTIPLY"
+        strength.inputs[1].default_value = 1.8
+        strength.use_clamp = True
+        strength.location = (50, -100)
+
+        links.new(
+            grayscale.outputs[0],
+            strength.inputs[0]
+        )
+
+        mix = nodes.new("CompositorNodeMixRGB")
+        mix.blend_type = "MIX"
+        mix.inputs[2].default_value = (
+            .015, .012, .012, 1.0
+        )
+        mix.location = (250, 100)
+
+        links.new(
+            strength.outputs[0],
+            mix.inputs[0]
+        )
+
+        links.new(
+            layers.outputs["Image"],
+            mix.inputs[1]
+        )
+
+        output = nodes.new("CompositorNodeComposite")
+        output.location = (500, 100)
+
+        links.new(
+            mix.outputs[0],
+            output.inputs["Image"]
+        )
+
+        scene.eevee.taa_render_samples = 32
+
+        print("FAST CARTOON OUTLINES ENABLED")
+
+    elif outline_mode != "freestyle":
+
+        raise ValueError(
+            f"Unsupported outline mode: {outline_mode}"
+        )
+
+    print("OUTLINE MODE:", outline_mode)
+
     render_samples = scene.eevee.taa_render_samples
 
     print("RENDER PROFILE:", render_profile)
@@ -164,6 +251,7 @@ def render_episode(config, reuse_frames=None):
 
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
+    scene.render.image_settings.compression = 15
 
     scene.render.use_sequencer = False
     scene.render.film_transparent = False
@@ -289,7 +377,61 @@ def render_episode(config, reuse_frames=None):
         str(temporary_video)
     ]
 
-    subprocess.run(command, check=True)
+    # Optional NVIDIA hardware encoding with CPU fallback.
+    encoder = "libx264"
+
+    use_nvenc = os.environ.get(
+        "TOONFORGE_NVENC", "0"
+    ) == "1"
+
+    if use_nvenc:
+
+        gpu_command = command.copy()
+
+        codec_index = gpu_command.index("-c:v")
+        gpu_command[codec_index + 1] = "h264_nvenc"
+
+        preset_index = gpu_command.index("-preset")
+        gpu_command[preset_index + 1] = "p5"
+
+        quality_index = gpu_command.index("-crf")
+
+        gpu_command[quality_index:quality_index + 2] = [
+            "-rc", "vbr",
+            "-cq", "19",
+            "-b:v", "0"
+        ]
+
+        try:
+
+            print("NVIDIA HARDWARE ENCODING STARTED")
+
+            subprocess.run(
+                gpu_command,
+                check=True
+            )
+
+            encoder = "h264_nvenc"
+
+        except subprocess.CalledProcessError:
+
+            print("NVENC FAILED: USING CPU FALLBACK")
+
+            temporary_video.unlink(missing_ok=True)
+
+            subprocess.run(
+                command,
+                check=True
+            )
+
+    else:
+
+        subprocess.run(
+            command,
+            check=True
+        )
+
+    print("VIDEO ENCODER:", encoder)
 
     # Stage 6: Verify encoded video
 
@@ -395,6 +537,8 @@ def render_episode(config, reuse_frames=None):
     report = {
         "episode": config.episode_id,
         "title": story["title"],
+        "outline_mode": outline_mode,
+        "video_encoder": encoder,
         "environment": story["environment"],
         "summary": {
             "rendered_frames": verified_frames,
