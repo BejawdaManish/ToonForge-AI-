@@ -99,6 +99,34 @@ def run_environment(config):
 
     build_environment(scene, environment)
 
+    # Outdoor sky for multi-scene production.
+    if (
+        story.get("scene_mode") is True
+        and environment in ("street", "park")
+    ):
+
+        world = bpy.data.worlds.new(
+            f"Production_{environment}_Sky"
+        )
+
+        scene.world = world
+        world.use_nodes = True
+
+        background = world.node_tree.nodes.get(
+            "Background"
+        )
+
+        background.inputs["Color"].default_value = (
+            0.20, 0.48, 0.85, 1.0
+        )
+
+        background.inputs["Strength"].default_value = 0.8
+
+        scene.render.film_transparent = False
+
+        print("OUTDOOR SKY CONFIGURATION: ENABLED")
+
+
     print("DETAILED ENVIRONMENT ENABLED:", detailed_enabled)
 
     scene.render.engine = "BLENDER_EEVEE_NEXT"

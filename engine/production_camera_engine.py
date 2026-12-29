@@ -275,7 +275,260 @@ def setup_legacy_camera(scene, config):
 
 
 
+
+def setup_solo_scene_camera(scene, config, story):
+
+    import math
+    from mathutils import Vector, Matrix
+
+    actor = story["scene_characters"][0]
+
+    root = scene.objects[f"{actor}__Root_Controller"]
+    head = scene.objects[f"{actor}__Head"]
+
+    first = scene.frame_start
+    last = scene.frame_end
+    total = last - first + 1
+
+    environment = story["environment"]
+    outdoor = environment in ("street", "park")
+
+    placement_report = None
+
+    if environment == "street":
+
+        if root.parent is not None:
+            raise RuntimeError("Unexpected root parent")
+
+        original = {}
+
+        for frame in range(first, last + 1):
+            scene.frame_set(frame)
+            bpy.context.view_layer.update()
+            original[frame] = root.matrix_world.translation.copy()
+
+        scene.frame_set(first)
+
+        placement = bpy.data.objects.new(
+            f"Scene_Placement_{actor}", None
+        )
+
+        scene.collection.objects.link(placement)
+
+        root.parent = placement
+        root.matrix_parent_inverse = Matrix.Identity(4)
+
+        placement.rotation_euler.z = math.radians(90)
+        placement.location = (-0.8, 3.7, 0.0)
+
+        rotation = Matrix.Rotation(
+            math.radians(90), 3, "Z"
+        )
+
+        maximum_error = 0.0
+
+        for frame in range(first, last + 1):
+
+            scene.frame_set(frame)
+            bpy.context.view_layer.update()
+
+            actual = root.matrix_world.translation
+
+            expected = (
+                rotation @ original[frame]
+                + placement.location
+            )
+
+            error = (actual - expected).length
+
+            maximum_error = max(maximum_error, error)
+
+            if error > 0.0001:
+                raise RuntimeError("Trajectory changed")
+
+            if not 2.2 < actual.y < 5.2:
+                raise RuntimeError("Sidewalk placement failed")
+
+        placement_report = {
+            "sidewalk": True,
+            "maximum_error": maximum_error
+        }
+
+    for marker in list(scene.timeline_markers):
+        if marker.camera:
+            scene.timeline_markers.remove(marker)
+
+    if outdoor and total >= 60:
+
+        profiles = [
+            ("Wide", 0.00, (3, -10, 2.5), 8.5),
+            ("Front", 0.27, (8, -4, 1.2), 5.8),
+            ("Close", 0.53, (8, -3, 0.3), 3.2),
+            ("Rear", 0.73, (-6, -7, 1.8), 6.5)
+        ]
+
+    elif total >= 30:
+
+        profiles = [
+            ("Wide", 0.00, (0.5, -8, 1.6), 6.0),
+            ("Close", 0.32, (0.3, -7, 0.3), 3.2)
+        ]
+
+    else:
+
+        profiles = [
+            ("Wide", 0.00, (0.5, -8, 1.6), 6.0)
+        ]
+
+    cuts = []
+    cameras = []
+    shot_plan = []
+
+    for index, profile in enumerate(profiles):
+
+        label, fraction, offset, scale = profile
+
+        start = first + int(total * fraction)
+
+        end = (
+            first + int(total * profiles[index + 1][1]) - 1
+            if index + 1 < len(profiles)
+            else last
+        )
+
+        name = f"Production_Solo_{label}"
+
+        existing = scene.objects.get(name)
+
+        if existing:
+            bpy.data.objects.remove(existing, do_unlink=True)
+
+        data = bpy.data.cameras.new(name)
+        camera = bpy.data.objects.new(name, data)
+
+        scene.collection.objects.link(camera)
+
+        data.type = "ORTHO"
+        data.ortho_scale = scale
+
+        for frame in range(start, end + 1):
+
+            scene.frame_set(frame)
+            bpy.context.view_layer.update()
+
+            evaluated = head.evaluated_get(
+                bpy.context.evaluated_depsgraph_get()
+            )
+
+            points = [
+                evaluated.matrix_world @ Vector(corner)
+                for corner in evaluated.bound_box
+            ]
+
+            center = sum(
+                points, Vector((0, 0, 0))
+            ) / len(points)
+
+            target = center.copy()
+
+            if outdoor:
+
+                position = root.matrix_world.translation
+
+                target.x = position.x + 0.20
+                target.y = position.y
+
+            target.z *= (
+                0.92 if label == "Close" else 0.60
+            )
+
+            camera.location = target + Vector(offset)
+
+            camera.rotation_euler = (
+                target - camera.location
+            ).to_track_quat("-Z", "Y").to_euler()
+
+            camera.keyframe_insert(
+                data_path="location", frame=frame
+            )
+
+            camera.keyframe_insert(
+                data_path="rotation_euler", frame=frame
+            )
+
+        marker = scene.timeline_markers.new(
+            name, frame=start
+        )
+
+        marker.camera = camera
+
+        cuts.append({
+            "name": name,
+            "frame": start,
+            "camera": camera.name
+        })
+
+        cameras.append({
+            "name": camera.name,
+            "location": list(camera.location),
+            "rotation": list(camera.rotation_euler),
+            "projection": data.type,
+            "ortho_scale": data.ortho_scale,
+            "lens": data.lens
+        })
+
+        shot_plan.append({
+            "camera": camera.name,
+            "start_frame": start,
+            "end_frame": end
+        })
+
+        print("SOLO SHOT:", name, start, end)
+
+    scene.frame_set(first)
+    scene.camera = scene.objects[cameras[0]["name"]]
+
+    covered = sum(
+        shot["end_frame"] - shot["start_frame"] + 1
+        for shot in shot_plan
+    )
+
+    if covered != total:
+        raise RuntimeError("Camera coverage mismatch")
+
+    return {
+        "episode": config.episode_id,
+        "camera_version": "MULTISCENE_SOLO_V1",
+        "environment": environment,
+        "placement": placement_report,
+        "cuts": cuts,
+        "cameras": cameras,
+        "shot_plan": shot_plan,
+        "summary": {
+            "frames": total,
+            "cameras": len(cameras),
+            "total_markers": len(cuts),
+            "total_shots": len(shot_plan),
+            "frame_checks": covered,
+            "failed": 0
+        }
+    }
+
+
 def setup_episode_camera(scene, config):
+
+    story = json.loads(
+        config.story.read_text(encoding="utf-8-sig")
+    )
+
+    if (
+        story.get("scene_mode") is True
+        and len(story["scene_characters"]) == 1
+    ):
+        return setup_solo_scene_camera(
+            scene, config, story
+        )
+
 
     from unified_cinematic_camera_engine import (
         integrate_cinematic_cameras
