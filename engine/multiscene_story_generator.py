@@ -1,0 +1,223 @@
+﻿import json
+
+from copy import deepcopy
+
+from production_config import ENVIRONMENTS
+
+from production_story_engine import (
+    SCHEMA,
+)
+
+from production_story_quality_engine import (
+    request_model,
+)
+
+from multiscene_story_structure import (
+    validate_multiscene_story,
+)
+
+
+DIALOGUE_SCHEMA = deepcopy(
+    SCHEMA["properties"]["dialogue"]["items"]
+)
+
+
+MULTISCENE_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "version",
+        "title",
+        "language",
+        "characters",
+        "scenes",
+    ],
+    "properties": {
+        "version": {
+            "type": "string",
+            "enum": ["2.0"],
+        },
+        "title": {
+            "type": "string",
+        },
+        "language": {
+            "type": "string",
+            "enum": ["en"],
+        },
+        "characters": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["id", "role"],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "enum": ["A", "B"],
+                    },
+                    "role": {
+                        "type": "string",
+                    },
+                },
+            },
+        },
+        "scenes": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 4,
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": [
+                    "id",
+                    "environment",
+                    "description",
+                    "characters",
+                    "dialogue",
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                    },
+                    "environment": {
+                        "type": "string",
+                        "enum": list(ENVIRONMENTS),
+                    },
+                    "description": {
+                        "type": "string",
+                    },
+                    "characters": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 2,
+                        "items": {
+                            "type": "string",
+                            "enum": ["A", "B"],
+                        },
+                    },
+                    "dialogue": {
+                        "type": "array",
+                        "maxItems": 8,
+                        "items": DIALOGUE_SCHEMA,
+                    },
+                },
+            },
+        },
+    },
+}
+
+
+SYSTEM_PROMPT = """
+You are a cinematic director for short animated comedy videos.
+
+Create a complete English cartoon story using multiple scenes.
+
+Requirements:
+
+1. Return only JSON matching the supplied schema.
+2. Use version 2.0 and language en.
+3. Create exactly two consistent characters, A and B.
+4. Create two to four scenes.
+5. Use at least two different supported environments.
+6. Maintain character identity and role across every scene.
+7. Include only characters present in each scene.
+8. Silent visual scenes may contain an empty dialogue list.
+9. Every scene must advance the story.
+10. Start with an engaging visual or spoken hook.
+11. Build a clear setup and escalation.
+12. Finish with an unexpected funny punchline.
+13. Use six to eight spoken dialogues across the whole story.
+14. Use no more than 65 spoken words in total.
+15. Each dialogue must contain at most 14 words.
+16. Never include stage directions inside spoken dialogue.
+17. Describe simple visible actions in scene descriptions.
+18. Avoid complicated object manipulation.
+19. Use wide shots and close-ups appropriately.
+20. Assign sequential scene IDs such as scene_001.
+"""
+
+
+def generate_multiscene_story(
+    prompt,
+    model="qwen2.5:7b",
+    attempts=3,
+):
+
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise ValueError("Story prompt is required")
+
+    error = ""
+
+    for attempt in range(1, attempts + 1):
+
+        print("GENERATION ATTEMPT:", attempt)
+
+        request_prompt = prompt.strip()
+
+        if error:
+            request_prompt += (
+                "\nCorrect the previous validation error: "
+                + error
+            )
+
+        try:
+
+            story = request_model(
+                model,
+                SYSTEM_PROMPT,
+                request_prompt,
+                MULTISCENE_SCHEMA,
+                temperature=0.5,
+            )
+
+            if isinstance(story, str):
+                story = json.loads(story)
+
+            report = validate_multiscene_story(story)
+
+            if story["language"] != "en":
+                raise ValueError("Expected English story")
+
+            if not 2 <= report["scenes"] <= 4:
+                raise ValueError("Expected two to four scenes")
+
+            if len(report["environments"]) < 2:
+                raise ValueError(
+                    "At least two environments are required"
+                )
+
+            if not 6 <= report["dialogues"] <= 8:
+                raise ValueError(
+                    "Expected six to eight total dialogues"
+                )
+
+            if report["words"] > 65:
+                raise ValueError("Story exceeds 65 words")
+
+            speakers = {
+                line["speaker"]
+                for scene in story["scenes"]
+                for line in scene["dialogue"]
+            }
+
+            if speakers != {"A", "B"}:
+                raise ValueError(
+                    "Both characters must speak"
+                )
+
+            report["attempts"] = attempt
+            report["model"] = model
+
+            return story, report
+
+        except (ValueError, KeyError, TypeError) as exc:
+
+            error = str(exc)
+
+            print("VALIDATION ERROR:", error)
+
+    raise RuntimeError(
+        "Multi-scene generation failed: " + error
+    )
