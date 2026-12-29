@@ -109,16 +109,16 @@ class DetailedOutdoorEngine:
         g.cylinder("LampBase", (x, y, .12),
                    .25, .24, metal)
 
-        g.cylinder("LampPole", (x, y, 1.85),
-                   .065, 3.5, metal)
+        g.cylinder("LampPole", (x, y, 2.80),
+                   .085, 5.4, metal)
 
-        g.box("LampArm", (x, y - .30, 3.60),
+        g.box("LampArm", (x, y - .30, 5.50),
               (.12, .70, .12), metal)
 
-        g.box("LampHousing", (x, y - .60, 3.52),
+        g.box("LampHousing", (x, y - .60, 5.42),
               (.35, .48, .18), metal)
 
-        g.box("LampGlass", (x, y - .60, 3.40),
+        g.box("LampGlass", (x, y - .60, 5.30),
               (.28, .36, .08), bulb)
 
         g.end_group()
@@ -144,35 +144,35 @@ class DetailedOutdoorEngine:
 
         # Windows on upper floors
 
-        for row in range(int((height - 2.0) / 1.35)):
+        for row in range(int((height - 4.5) / 2.2)):
 
             for col in (-1, 0, 1):
 
                 wx = x + col * width / 3.8
-                z = 2.7 + row * 1.35
+                z = 5.0 + row * 2.2
 
                 g.box("WindowFrame", (wx, 5.43, z),
-                      (.85, .14, .95), cream)
+                      (1.10, .14, 1.45), cream)
 
                 g.box("WindowGlass", (wx, 5.34, z),
-                      (.70, .05, .80), glass)
+                      (.95, .05, 1.30), glass)
 
                 g.box("WindowDivider", (wx, 5.30, z),
-                      (.055, .04, .80), cream)
+                      (.055, .04, 1.30), cream)
 
         # Entrance and shop sign
 
-        g.box("ShopDoor", (x, 5.40, .90),
-              (1.0, .15, 1.80), dark)
+        g.box("ShopDoor", (x, 5.40, 1.90),
+              (1.65, .15, 3.80), dark)
 
-        g.box("DoorGlass", (x, 5.30, 1.10),
-              (.78, .05, 1.05), glass)
+        g.box("DoorGlass", (x, 5.30, 2.20),
+              (1.35, .05, 2.60), glass)
 
-        g.box("ShopSign", (x, 5.30, 2.02),
+        g.box("ShopSign", (x, 5.30, 4.20),
               (width - .40, .18, .45), dark)
 
         g.text("ShopName", label,
-               (x, 5.18, 2.02), cream, .25)
+               (x, 5.18, 4.20), cream, .25)
 
     @staticmethod
     def street():
@@ -208,9 +208,9 @@ class DetailedOutdoorEngine:
         # Background buildings
 
         for x, height, color, label in (
-            (-6.0, 6.5, (.85, .38, .20), "CAFE"),
-            (0, 7.5, (.22, .52, .78), "CITY MART"),
-            (6.0, 6.0, (.85, .65, .22), "BOOK SHOP")
+            (-6.0, 14.0, (.85, .38, .20), "CAFE"),
+            (0, 17.0, (.22, .52, .78), "CITY MART"),
+            (6.0, 12.0, (.85, .65, .22), "BOOK SHOP")
         ):
 
             DetailedOutdoorEngine.building(
@@ -221,8 +221,8 @@ class DetailedOutdoorEngine:
 
             DetailedOutdoorEngine.streetlamp(g, x, 3.2)
 
-        DetailedOutdoorEngine.tree(g, -3.2, 4.6, 4.0)
-        DetailedOutdoorEngine.tree(g, 3.2, 4.6, 3.8)
+        DetailedOutdoorEngine.tree(g, -3.2, 4.6, 6.5)
+        DetailedOutdoorEngine.tree(g, 3.2, 4.6, 6.0)
 
         return g.summary()
 

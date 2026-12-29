@@ -217,3 +217,49 @@ def validate_production_story(story, language):
         return validate_production_scene(story, language)
 
     return validate_story(story, language)
+
+
+def plan_scene_locomotion(story, manifest):
+
+    import re
+
+    if story.get("scene_mode") is not True:
+        return []
+
+    validate_production_scene(story, story["language"])
+
+    description = story["description"].casefold()
+    actors = story["scene_characters"]
+    total = int(manifest["total_frames"])
+
+    if total < 60:
+        return []
+
+    if story["environment"] not in ("street", "park"):
+        return []
+
+    if len(actors) != 1 or story["dialogue"]:
+        return []
+
+    hurried = bool(re.search(
+        r"\b(rush(?:es|ing)?|hurr(?:y|ies|ying)|late)\b",
+        description
+    ))
+
+    walking = bool(re.search(
+        r"\bwalk(?:s|ing)?\b",
+        description
+    ))
+
+    if not hurried and not walking:
+        return []
+
+    return [{
+        "actor_id": actors[0],
+        "mode": "walk",
+        "start_frame": 1,
+        "end_frame": total,
+        "speed_factor": 1.25 if hurried else 1.0,
+        "personality_movement": True,
+        "emotion_movement": False
+    }]

@@ -172,13 +172,23 @@ def run_production_animation(config):
 
     # Stage 4: Build unified animation
 
+    from multiscene_story_structure import plan_scene_locomotion
+
+    locomotion_instructions = plan_scene_locomotion(
+        story,
+        manifest
+    )
+
+    print("SCENE LOCOMOTION PLAN:", locomotion_instructions)
+
     actors, report = build_production_animation(
         scene,
         characters,
         manifest,
         timeline,
         cues,
-        audio_path
+        audio_path,
+        locomotion_instructions=locomotion_instructions
     )
 
     # Stage 5: Final validation
