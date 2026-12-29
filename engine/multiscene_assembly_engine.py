@@ -303,7 +303,7 @@ def assemble_multiscene_video(
     command += [
         "-filter_complex", filters,
         "-map", "[final]",
-        "-map", "3:a:0",
+        "-map", f"{len(video_inputs)}:a:0",
         "-c:v", "libx264",
         "-preset", "fast",
         "-crf", "18",
