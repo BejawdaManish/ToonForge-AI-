@@ -1,4 +1,4 @@
-import re
+﻿import re
 
 from universal_cartoon_material_engine import (
     UniversalCartoonMaterialEngine
@@ -11,12 +11,12 @@ class AdvancedHairMaterialEngine:
 
     PROFILES = {
         "Hair_Material": {
-            "Roughness": .78,
+            "Roughness": .52,
             "Metallic": 0.0,
-            "Specular IOR Level": .22,
-            "Coat Weight": 0.0,
+            "Specular IOR Level": .30,
+            "Coat Weight": .04,
             "Coat Roughness": .60,
-            "Sheen Weight": .12,
+            "Sheen Weight": .08,
             "Sheen Roughness": .65
         },
         "Facial_Hair_Material": {

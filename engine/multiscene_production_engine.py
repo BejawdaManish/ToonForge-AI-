@@ -75,14 +75,14 @@ def run_multiscene_production(
         "TOONFORGE_EMOTIONAL_VOICE": "1",
         "TOONFORGE_PERSPECTIVE_CAMERA": "1",
         "TOONFORGE_DETAILED_ENVIRONMENT": "1",
-        "TOONFORGE_OUTLINE_MODE": "fast",
+        "TOONFORGE_OUTLINE_MODE": "smooth",
         "TOONFORGE_NVENC": "1"
     }
 
     for key, value in defaults.items():
         env.setdefault(key, value)
 
-    env["TOONFORGE_OUTLINE_MODE"] = "fast"
+    env["TOONFORGE_OUTLINE_MODE"] = "smooth"
 
     blender = shutil.which("blender")
 

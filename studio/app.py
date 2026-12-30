@@ -11,7 +11,7 @@ os.environ.update({
     "TOONFORGE_LIGHTING_MOOD": "neutral",
     "TOONFORGE_LIGHTING_SEPARATION": "balanced",
     "TOONFORGE_LIGHTING_GPU_PROFILE": "balanced",
-    "TOONFORGE_OUTLINE_MODE": "freestyle",
+    "TOONFORGE_OUTLINE_MODE": "smooth",
     "TOONFORGE_NVENC": "1"
 })
 
@@ -345,9 +345,7 @@ elif page == "Create Video":
     with c3:
         st.caption("Outline Style")
         st.write(
-            "Fast Outline"
-            if production_type == "Multi-Scene"
-            else "Freestyle"
+            "Smooth 3D"
         )
 
     with st.expander("Rendering Configuration"):
@@ -366,7 +364,7 @@ elif page == "Create Video":
             st.write("Final assembly: H.264 CPU encoding")
 
             st.caption(
-                "Fast outlines reduce multi-scene rendering time."
+                "Smooth 3D rendering without forced outlines."
             )
 
         else:
@@ -675,10 +673,10 @@ elif page == "Settings":
 
     st.subheader("Production Visual Configuration")
 
-    st.write("Visual Style: V8 Cinematic Cartoon")
-    st.write("Character Shading: Cel Shading")
-    st.write("Single-scene outlines: Freestyle")
-    st.write("Multi-scene outlines: Fast")
+    st.write("Visual Style: Smooth 3D Cartoon")
+    st.write("Character Shading: Smooth Materials")
+    st.write("Single-scene rendering: Smooth 3D")
+    st.write("Multi-scene rendering: Smooth 3D")
     st.write("Cinematic Cameras: Enabled")
     st.write("Detailed Environments: Enabled")
     st.write("Advanced Materials: Enabled")

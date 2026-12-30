@@ -229,6 +229,13 @@ def render_episode(config, reuse_frames=None):
 
         print("FAST CARTOON OUTLINES ENABLED")
 
+    elif outline_mode == "smooth":
+
+        scene.render.use_freestyle = False
+        scene.render.use_compositing = False
+
+        print("SMOOTH 3D RENDERING ENABLED")
+
     elif outline_mode != "freestyle":
 
         raise ValueError(

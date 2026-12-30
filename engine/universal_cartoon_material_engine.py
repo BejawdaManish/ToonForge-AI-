@@ -1,4 +1,4 @@
-import math
+﻿import math
 
 
 class UniversalCartoonMaterialEngine:
@@ -7,19 +7,19 @@ class UniversalCartoonMaterialEngine:
 
     PROFILES = {
         "skin": {
-            "Roughness": .74,
+            "Roughness": .65,
             "Metallic": 0.0,
-            "Specular IOR Level": .15
+            "Specular IOR Level": .28
         },
         "hair": {
-            "Roughness": .78,
+            "Roughness": .48,
             "Metallic": 0.0,
-            "Specular IOR Level": .15
+            "Specular IOR Level": .32
         },
         "fabric": {
             "Roughness": .85,
             "Metallic": 0.0,
-            "Specular IOR Level": .15
+            "Specular IOR Level": .22
         },
         "wood": {
             "Roughness": .68,
