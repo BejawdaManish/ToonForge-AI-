@@ -18,6 +18,8 @@ os.environ.update({
 from pathlib import Path
 import streamlit as st
 from components.dialogue_editor import render_story_editor
+from components.multiscene_story_editor import render_multiscene_story_editor
+from components.multiscene_production_panel import render_multiscene_production_panel
 from components.ai_story_editor import render_ai_story_generator
 from components.casting_editor import render_casting_editor
 from components.production_panel import render_production_panel
@@ -118,6 +120,18 @@ elif page == "Create Video":
 
     st.title("🎬 Create New Video")
 
+    production_type = st.radio(
+        "Production Type",
+        ["Single Scene", "Multi-Scene"],
+        horizontal=True,
+        key="studio_production_type"
+    )
+
+    if production_type == "Multi-Scene":
+        st.info(
+            "Multi-scene cinematic storytelling mode."
+        )
+
     mode = st.radio(
         "Story Mode",
         ["Manual Story", "AI Generated Story"],
@@ -143,17 +157,32 @@ elif page == "Create Video":
 
     st.divider()
 
-    advanced_voice = render_advanced_voice_settings(
-        language={"English": "en", "Hindi": "hi"}[language],
-        backend={
-            "Piper": "piper",
-            "Indic Parler": "indic-parler"
-        }[voice]
-    )
+    advanced_voice = None
+
+    if production_type == "Single Scene":
+        advanced_voice = render_advanced_voice_settings(
+            language={"English": "en", "Hindi": "hi"}[language],
+            backend={
+                "Piper": "piper",
+                "Indic Parler": "indic-parler"
+            }[voice]
+        )
+
+    else:
+        st.caption(
+            "Multi-scene production uses automatic "
+            "emotion and personality voice settings."
+        )
 
     st.divider()
 
-    if mode == "Manual Story":
+    if (
+        production_type == "Multi-Scene"
+        and mode == "Manual Story"
+    ):
+        story = ""
+
+    elif mode == "Manual Story":
         story = st.text_area(
             "Write your story and dialogues",
             height=300,
@@ -171,56 +200,116 @@ elif page == "Create Video":
 
     model = st.text_input("AI Model", "qwen2.5:7b")
 
-    generated_story = None
+    if production_type == "Multi-Scene":
 
-    if mode == "AI Generated Story":
+        generated_story = None
 
-        generated_story = render_ai_story_generator(
-            story,
-            {"English": "en", "Hindi": "hi"}[language],
-            model
+        for key in (
+            "studio_story",
+            "studio_speakers",
+            "studio_casting"
+        ):
+            st.session_state.pop(key, None)
+
+        language_code = {
+            "English": "en",
+            "Hindi": "hi"
+        }[language]
+
+        backend_code = {
+            "Piper": "piper",
+            "Indic Parler": "indic-parler"
+        }[voice]
+
+        structured_story = render_multiscene_story_editor(
+            title=title,
+            prompt=story,
+            language=language_code,
+            model=model,
+            mode=mode
         )
 
-    st.session_state.pop("studio_story", None)
-    st.session_state.pop("studio_speakers", None)
-    st.session_state.pop("studio_casting", None)
+        if structured_story:
 
-    if mode == "Manual Story" or generated_story is not None:
+            speakers = [
+                {
+                    "id": character["id"],
+                    "name": character["role"]
+                }
+                for character in structured_story["characters"]
+            ]
 
-        structured_story = render_story_editor(
-            title,
-            story,
-            language={"English": "en", "Hindi": "hi"}[language],
-            generated_story=generated_story
-        )
+            st.session_state["studio_story"] = structured_story
+            st.session_state["studio_speakers"] = speakers
 
-        speakers = st.session_state.get("studio_speakers")
-
-        if structured_story and speakers:
+            casting_context = {
+                "environment": structured_story["scenes"][0]["environment"]
+            }
 
             st.divider()
-
-            language_code = {
-                "English": "en",
-                "Hindi": "hi"
-            }[language]
-
-            backend_code = {
-                "Piper": "piper",
-                "Indic Parler": "indic-parler"
-            }[voice]
 
             casting = render_casting_editor(
                 speakers,
                 language_code,
                 backend_code,
-                story=structured_story
+                story=casting_context
             )
 
             if casting:
                 st.session_state["studio_casting"] = casting
 
-    st.divider()
+    else:
+
+        generated_story = None
+
+        if mode == "AI Generated Story":
+
+            generated_story = render_ai_story_generator(
+                story,
+                {"English": "en", "Hindi": "hi"}[language],
+                model
+            )
+
+        st.session_state.pop("studio_story", None)
+        st.session_state.pop("studio_speakers", None)
+        st.session_state.pop("studio_casting", None)
+
+        if mode == "Manual Story" or generated_story is not None:
+
+            structured_story = render_story_editor(
+                title,
+                story,
+                language={"English": "en", "Hindi": "hi"}[language],
+                generated_story=generated_story
+            )
+
+            speakers = st.session_state.get("studio_speakers")
+
+            if structured_story and speakers:
+
+                st.divider()
+
+                language_code = {
+                    "English": "en",
+                    "Hindi": "hi"
+                }[language]
+
+                backend_code = {
+                    "Piper": "piper",
+                    "Indic Parler": "indic-parler"
+                }[voice]
+
+                casting = render_casting_editor(
+                    speakers,
+                    language_code,
+                    backend_code,
+                    story=structured_story
+                )
+
+                if casting:
+                    st.session_state["studio_casting"] = casting
+
+        st.divider()
     st.subheader("Video Settings")
 
     c1, c2, c3 = st.columns(3)
@@ -255,7 +344,11 @@ elif page == "Create Video":
 
     with c3:
         st.caption("Outline Style")
-        st.write("Freestyle")
+        st.write(
+            "Fast Outline"
+            if production_type == "Multi-Scene"
+            else "Freestyle"
+        )
 
     with st.expander("Rendering Configuration"):
 
@@ -266,91 +359,125 @@ elif page == "Create Video":
         st.write("Rendering profile: Balanced")
         st.write("Encoding: NVIDIA NVENC with CPU fallback")
 
-        st.caption(
-            "Visual quality is prioritized over rendering speed."
-        )
+        if production_type == "Multi-Scene":
 
-    st.divider()
+            st.write("Outline rendering: Fast")
+            st.write("Scene encoding: NVIDIA NVENC with CPU fallback")
+            st.write("Final assembly: H.264 CPU encoding")
 
-    st.subheader("Subtitle Style")
-
-    subtitle_story = st.session_state.get("studio_story")
-
-    ass_supported = (
-        language == "Hindi"
-        and subtitle_story is not None
-        and bool(subtitle_story.get("dialogue"))
-        and all(
-            line.get("subtitle_text")
-            for line in subtitle_story["dialogue"]
-        )
-    )
-
-    subtitle_styles = {
-        "Classic": "Simple and readable subtitles",
-        "Karaoke": "Verified word-by-word highlighting",
-        "Speaker": "Character-specific subtitle colors",
-        "Viral": "Bold social media subtitles",
-        "Cinematic": "Cinematic subtitle presentation"
-    }
-
-    selected_style = st.selectbox(
-        "Choose Subtitle Style",
-        list(subtitle_styles),
-        index=3,
-        disabled=not ass_supported,
-        key="studio_render_subtitle_style"
-    )
-
-    if ass_supported:
-        st.caption(subtitle_styles[selected_style])
-    else:
-        st.info(
-            "Advanced styles require a completed Hindi "
-            "story with verified Hinglish subtitle text. "
-            "Other stories use standard SRT rendering."
-        )
-
-    subtitle_style = (
-        selected_style.lower()
-        if ass_supported
-        else "viral"
-    )
-
-    with st.expander("Preview Selected Subtitle Style"):
-
-        st.caption(
-            "Sample video demonstrating the selected style. "
-            "This is not a preview of your current story."
-        )
-
-        preview_path = (
-            ROOT
-            / "outputs"
-            / "subtitle_verification"
-            / "protected_ass_renders"
-            / f"{selected_style.lower()}.mp4"
-        )
-
-        if preview_path.is_file():
-
-            st.video(str(preview_path), width=360)
+            st.caption(
+                "Fast outlines reduce multi-scene rendering time."
+            )
 
         else:
 
-            st.info(
-                "Sample preview is unavailable. "
-                "You can still generate your video."
+            st.caption(
+                "Visual quality is prioritized over rendering speed."
             )
 
-        if not ass_supported:
+    st.divider()
+
+    if production_type == "Multi-Scene":
+
+        subtitle_style = "viral"
+
+        st.subheader("Subtitles")
+        st.write("Automatic cinematic subtitles")
+        st.caption(
+            "Multi-scene production uses synchronized "
+            "standard subtitles. Advanced ASS styles "
+            "are currently available in single-scene mode."
+        )
+
+    else:
+
+        st.subheader("Subtitle Style")
+
+        subtitle_story = st.session_state.get("studio_story")
+
+        ass_supported = (
+            language == "Hindi"
+            and subtitle_story is not None
+            and bool(subtitle_story.get("dialogue"))
+            and all(
+                line.get("subtitle_text")
+                for line in subtitle_story["dialogue"]
+            )
+        )
+
+        subtitle_styles = {
+            "Classic": "Simple and readable subtitles",
+            "Karaoke": "Verified word-by-word highlighting",
+            "Speaker": "Character-specific subtitle colors",
+            "Viral": "Bold social media subtitles",
+            "Cinematic": "Cinematic subtitle presentation"
+        }
+
+        selected_style = st.selectbox(
+            "Choose Subtitle Style",
+            list(subtitle_styles),
+            index=3,
+            disabled=not ass_supported,
+            key="studio_render_subtitle_style"
+        )
+
+        if ass_supported:
+            st.caption(subtitle_styles[selected_style])
+        else:
+            st.info(
+                "Advanced styles require a completed Hindi "
+                "story with verified Hinglish subtitle text. "
+                "Other stories use standard SRT rendering."
+            )
+
+        subtitle_style = (
+            selected_style.lower()
+            if ass_supported
+            else "viral"
+        )
+
+        with st.expander("Preview Selected Subtitle Style"):
 
             st.caption(
-                "Your current story uses standard SRT rendering."
+                "Sample video demonstrating the selected style. "
+                "This is not a preview of your current story."
             )
 
+            preview_path = (
+                ROOT
+                / "outputs"
+                / "subtitle_verification"
+                / "protected_ass_renders"
+                / f"{selected_style.lower()}.mp4"
+            )
 
-    if mode == "Manual Story" or generated_story is not None:
+            if preview_path.is_file():
+
+                st.video(str(preview_path), width=360)
+
+            else:
+
+                st.info(
+                    "Sample preview is unavailable. "
+                    "You can still generate your video."
+                )
+
+            if not ass_supported:
+
+                st.caption(
+                    "Your current story uses standard SRT rendering."
+                )
+
+    if production_type == "Multi-Scene":
+
+        render_multiscene_production_panel(
+            episode=episode,
+            story=st.session_state.get("studio_story"),
+            casting=st.session_state.get("studio_casting"),
+            threads=threads
+        )
+
+    elif mode == "Manual Story" or generated_story is not None:
 
         render_production_panel(
             episode=episode,
@@ -388,6 +515,29 @@ elif page == "My Projects":
             if not folder.is_dir():
                 continue
 
+            import json
+
+            story_path = folder / "story.json"
+
+            if story_path.is_file():
+
+                try:
+
+                    project_story = json.loads(
+                        story_path.read_text(
+                            encoding="utf-8-sig"
+                        )
+                    )
+
+                    if (
+                        isinstance(project_story, dict)
+                        and project_story.get("scene_mode") is True
+                    ):
+                        continue
+
+                except (OSError, ValueError, TypeError):
+                    pass
+
             with st.expander(f"Episode {folder.name}"):
 
                 video = folder / "final.mp4"
@@ -399,6 +549,104 @@ elif page == "My Projects":
 
     else:
         st.info("No projects found in this workspace.")
+
+    st.divider()
+    st.subheader("Multi-Scene Projects")
+
+    import json
+
+    multiscene_dir = (
+        ROOT / "outputs" / "multiscene" / "studio"
+    )
+
+    completed_projects = []
+
+    if multiscene_dir.is_dir():
+
+        for folder in sorted(multiscene_dir.iterdir()):
+
+            if not folder.is_dir():
+                continue
+
+            video = folder / "final_cinematic.mp4"
+            report_path = folder / "production_report.json"
+
+            if not video.is_file() or not report_path.is_file():
+                continue
+
+            try:
+
+                report = json.loads(
+                    report_path.read_text(encoding="utf-8-sig")
+                )
+
+                if (
+                    isinstance(report, dict)
+                    and report.get("status") == "COMPLETED"
+                    and report.get("failed") == 0
+                    and video.stat().st_size > 0
+                ):
+
+                    completed_projects.append(
+                        (folder, video, report_path, report)
+                    )
+
+            except (OSError, ValueError, TypeError):
+                continue
+
+    st.metric(
+        "Completed Multi-Scene Videos",
+        len(completed_projects)
+    )
+
+    if not completed_projects:
+
+        st.info("No completed multi-scene videos found.")
+
+    for folder, video, report_path, report in completed_projects:
+
+        title = report.get("title", folder.name)
+        assembly = report.get("assembly", {})
+
+        with st.expander(f"{title} | {folder.name}"):
+
+            c1, c2, c3 = st.columns(3)
+
+            c1.metric(
+                "Scenes",
+                len(assembly.get("scenes", []))
+            )
+
+            c2.metric(
+                "Duration",
+                f'{assembly.get("duration", 0):.2f}s'
+            )
+
+            c3.metric(
+                "Frames",
+                assembly.get("total_frames", 0)
+            )
+
+            st.video(str(video), width=360)
+
+            st.download_button(
+                "Download Complete Video",
+                data=video.read_bytes(),
+                file_name=f"{folder.name}.mp4",
+                mime="video/mp4",
+                key=f"project_ms_video_{folder.name}"
+            )
+
+            st.download_button(
+                "Download Production Report",
+                data=report_path.read_bytes(),
+                file_name=f"{folder.name}_report.json",
+                mime="application/json",
+                key=f"project_ms_report_{folder.name}"
+            )
+
+            st.caption(str(video))
+
 
 elif page == "Characters":
 
@@ -429,7 +677,8 @@ elif page == "Settings":
 
     st.write("Visual Style: V8 Cinematic Cartoon")
     st.write("Character Shading: Cel Shading")
-    st.write("Outlines: Freestyle")
+    st.write("Single-scene outlines: Freestyle")
+    st.write("Multi-scene outlines: Fast")
     st.write("Cinematic Cameras: Enabled")
     st.write("Detailed Environments: Enabled")
     st.write("Advanced Materials: Enabled")

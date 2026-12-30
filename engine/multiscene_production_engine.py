@@ -82,6 +82,8 @@ def run_multiscene_production(
     for key, value in defaults.items():
         env.setdefault(key, value)
 
+    env["TOONFORGE_OUTLINE_MODE"] = "fast"
+
     blender = shutil.which("blender")
 
     if not blender:

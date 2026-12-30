@@ -1,4 +1,9 @@
-﻿from copy import deepcopy
+from copy import deepcopy
+from pathlib import Path
+
+from character_library_engine import load_library
+from character_cache_engine import check_cache
+from production_config import ROOT
 
 from multiscene_story_structure import (
     validate_multiscene_story,
@@ -32,6 +37,7 @@ def build_multiscene_casting(story, casting):
     }
 
     registry = {}
+    library = load_library()
 
     for assignment in assignments:
 
@@ -59,7 +65,59 @@ def build_multiscene_casting(story, casting):
         if assignment.get("voice_backend") != backend:
             raise ValueError("Voice backend mismatch")
 
-        registry[speaker] = deepcopy(assignment)
+        character_id = assignment["character_id"]
+
+        if character_id not in library:
+            raise ValueError(
+                f"Unknown character: {character_id}"
+            )
+
+        entry = library[character_id]
+
+        asset = Path(entry["asset"]).resolve()
+
+        if not asset.is_file():
+            raise FileNotFoundError(asset)
+
+        if asset.stat().st_size <= 0:
+            raise ValueError(
+                f"Empty character asset: {character_id}"
+            )
+
+        if entry["personality"] != assignment["personality"]:
+            raise ValueError(
+                f"Character personality mismatch: {speaker}"
+            )
+
+        cache_status = check_cache(entry)
+
+        if cache_status not in ("VALID", "UNTRACKED"):
+            raise RuntimeError(
+                f"Character cache requires attention: "
+                f"{character_id} - {cache_status}"
+            )
+
+        resolved = deepcopy(assignment)
+
+        resolved.update({
+            "actor_id": speaker,
+            "id": character_id,
+            "name": entry["name"],
+            "matched_role": assignment.get(
+                "matched_role", "manual"
+            ),
+            "asset": asset.relative_to(
+                ROOT.resolve()
+            ).as_posix(),
+            "asset_exists": True,
+            "asset_size_mb": round(
+                asset.stat().st_size / (1024 * 1024),
+                2
+            ),
+            "cache_status": cache_status
+        })
+
+        registry[speaker] = resolved
 
     if set(registry) != expected_ids:
         raise ValueError("Incomplete character casting")

@@ -1,4 +1,4 @@
-﻿import psutil
+import psutil
 
 from pathlib import Path
 
@@ -7,6 +7,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 PRODUCTION_NAMES = (
     "production_main.py",
+    "multiscene_production_engine.py",
+    "multiscene_assembly_engine.py",
+    "production_animation_runner.py",
+    "production_environment_runner.py",
     "production_audio_engine.py",
     "production_cast_engine.py",
     "production_animation_engine.py",

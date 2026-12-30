@@ -105,7 +105,10 @@ class ProductionJob:
             try:
 
                 if any(
-                    Path(argument).name.lower() == "production_main.py"
+                    Path(argument).name.lower() in (
+                        "production_main.py",
+                        "multiscene_production_engine.py"
+                    )
                     for argument in self.command
                 ):
 

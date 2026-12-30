@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import streamlit as st
 
 from components.speech_repair_panel import render_speech_repair_panel
@@ -379,7 +381,21 @@ def render_production_panel(
 
             st.error(str(error))
 
-    jobs = manager.list_jobs()
+    jobs = []
+
+    for record in manager.list_jobs():
+
+        saved_job = manager.get(record["job_id"])
+
+        if saved_job is None:
+            continue
+
+        if any(
+            Path(argument).name.lower() == "production_main.py"
+            for argument in saved_job.command
+        ):
+
+            jobs.append(record)
 
     if manager.restoration_errors:
 
