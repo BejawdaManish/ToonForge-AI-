@@ -1,5 +1,7 @@
 from copy import deepcopy
 
+CHARACTER_IDS = ("A", "B", "C", "D", "E")
+
 from production_config import ENVIRONMENTS
 from production_story_engine import (
     EMOTIONS,
@@ -27,8 +29,8 @@ def validate_multiscene_story(story):
 
     characters = story.get("characters")
 
-    if not isinstance(characters, list) or len(characters) != 2:
-        raise ValueError("Expected two story characters")
+    if not isinstance(characters, list) or not 1 <= len(characters) <= 5:
+        raise ValueError("Expected one to five story characters")
 
     character_ids = set()
 
@@ -39,7 +41,7 @@ def validate_multiscene_story(story):
 
         character_id = character.get("id")
 
-        if character_id not in ("A", "B"):
+        if character_id not in CHARACTER_IDS:
             raise ValueError("Invalid character ID")
 
         if character_id in character_ids:
@@ -182,8 +184,8 @@ def validate_production_scene(story, language):
         "title": story.get("title"),
         "language": language,
         "characters": [
-            {"id": "A", "role": "Speaker A"},
-            {"id": "B", "role": "Speaker B"},
+            {"id": actor, "role": f"Speaker {actor}"}
+            for actor in story.get("scene_characters", [])
         ],
         "scenes": [{
             "id": story.get("scene_id"),

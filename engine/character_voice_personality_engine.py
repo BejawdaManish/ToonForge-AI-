@@ -1,4 +1,4 @@
-﻿from personality_standing_engine import CHARACTER_PERSONALITIES
+from personality_standing_engine import CHARACTER_PERSONALITIES
 from personality_voice_profile_engine import PersonalityVoiceProfileEngine
 
 
@@ -32,7 +32,7 @@ class CharacterVoicePersonalityEngine:
 
         return {
             speaker: cls.resolve(cast.get(speaker, ""))
-            for speaker in ("A", "B")
+            for speaker in (cast.keys() if cast else ("A", "B"))
         }
 
     @classmethod

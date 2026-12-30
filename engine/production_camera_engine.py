@@ -50,7 +50,16 @@ def setup_legacy_camera(scene, config):
         line["speaker"] for line in timeline
     })
 
-    if speakers != ["A", "B"]:
+    actors = sorted(
+        obj.name.removesuffix("__Head_Motion_Controller")
+        for obj in scene.objects
+        if obj.name.endswith("__Head_Motion_Controller")
+    )
+
+    if not 1 <= len(actors) <= 5:
+        raise RuntimeError("Invalid character configuration")
+
+    if not set(speakers) <= set(actors):
         raise RuntimeError("Invalid speaker configuration")
 
     print("=" * 60)
@@ -105,7 +114,7 @@ def setup_legacy_camera(scene, config):
     scene.frame_set(scene.frame_start)
     bpy.context.view_layer.update()
 
-    for speaker in ("A", "B"):
+    for speaker in actors:
 
         adaptive_closeup(scene, speaker)
 
@@ -113,10 +122,9 @@ def setup_legacy_camera(scene, config):
 
     # Validate generated cameras.
 
-    expected_names = {
-        "Production_Wide",
-        "Production_Close_A",
-        "Production_Close_B"
+    expected_names = {"Production_Wide"} | {
+        f"Production_Close_{actor}"
+        for actor in actors
     }
 
     cameras = [
@@ -237,6 +245,7 @@ def setup_legacy_camera(scene, config):
 
         "episode": config.episode_id,
         "camera_version": "V3",
+        "actor_count": len(actors),
 
         "summary": {
             "cameras": len(cameras),

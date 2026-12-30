@@ -3,11 +3,22 @@ import bpy
 
 def create_shot_cameras(scene):
 
+    actors = sorted(
+        obj.name.removeprefix("Production_Close_")
+        for obj in scene.objects
+        if obj.type == "CAMERA"
+        and obj.name.startswith("Production_Close_")
+    )
+
+    if not actors:
+        raise RuntimeError("No character cameras found")
+
+
     cameras = {
         ("wide", None): scene.objects["Production_Wide"]
     }
 
-    for speaker in ("A", "B"):
+    for speaker in actors:
 
         medium = scene.objects[
             f"Production_Close_{speaker}"
@@ -66,7 +77,7 @@ def create_shot_cameras(scene):
 
     if perspective:
 
-        for speaker in ("A", "B"):
+        for speaker in actors:
 
             medium = cameras[("medium", speaker)]
 
@@ -88,7 +99,7 @@ def create_shot_cameras(scene):
                 cameras[(shot_type, speaker)] = camera
 
     assert len(cameras) == (
-        13 if perspective else 7
+        1 + len(actors) * (6 if perspective else 3)
     )
 
     return cameras

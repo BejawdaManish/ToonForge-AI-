@@ -59,9 +59,16 @@ def setup_production_camera(scene):
 
     heads = {}
 
-    for speaker in sorted({
-        line["speaker"] for line in dialogue
-    }):
+    actors = sorted(
+        obj.name.removesuffix("__Head_Motion_Controller")
+        for obj in scene.objects
+        if obj.name.endswith("__Head_Motion_Controller")
+    )
+
+    if not actors:
+        raise RuntimeError("No scene characters found")
+
+    for speaker in actors:
 
         name = f"{speaker}__Head_Motion_Controller"
 

@@ -24,7 +24,12 @@ def apply_perspective_cameras(scene, cameras, plan):
 
     heads = {}
 
-    for speaker in ("A", "B"):
+    actors = sorted({
+        speaker for _, speaker in cameras
+        if speaker is not None
+    })
+
+    for speaker in actors:
 
         obj = scene.objects[f"{speaker}__Head"]
 
@@ -74,23 +79,25 @@ def apply_perspective_cameras(scene, cameras, plan):
 
         if speaker is None:
 
-            center = (
-                heads["A"]["center"]
-                + heads["B"]["center"]
-            ) / 2
+            center = sum(
+                (head["center"] for head in heads.values()),
+                Vector((0, 0, 0))
+            ) / len(heads)
 
             target = center.copy()
             target.z *= 0.67
 
-            spread = abs(
-                heads["A"]["center"].x
-                - heads["B"]["center"].x
+            left = min(
+                head["center"].x - head["size"].x / 2
+                for head in heads.values()
             )
 
-            width = spread + max(
-                heads["A"]["size"].x,
-                heads["B"]["size"].x
+            right = max(
+                head["center"].x + head["size"].x / 2
+                for head in heads.values()
             )
+
+            width = right - left
 
             height = max(
                 center.z * 1.35,
@@ -106,7 +113,7 @@ def apply_perspective_cameras(scene, cameras, plan):
             target = head["center"].copy()
             size = head["size"]
 
-            sign = 1 if speaker == "A" else -1
+            sign = 1 if head["center"].x <= sum(h["center"].x for h in heads.values()) / len(heads) else -1
 
             effective_angle = {
                 "medium": 12.0,
@@ -161,7 +168,12 @@ def apply_perspective_cameras(scene, cameras, plan):
 
             if shot_type == "ots":
 
-                listener = "B" if speaker == "A" else "A"
+                listener = min(
+                    (actor for actor in heads if actor != speaker),
+                    key=lambda actor: (
+                        heads[actor]["center"] - heads[speaker]["center"]
+                    ).length
+                )
 
                 other = heads[listener]["center"]
 
@@ -219,7 +231,12 @@ def apply_perspective_cameras(scene, cameras, plan):
 
         if shot_type == "ots":
 
-            listener = "B" if speaker == "A" else "A"
+            listener = min(
+                    (actor for actor in heads if actor != speaker),
+                    key=lambda actor: (
+                        heads[actor]["center"] - heads[speaker]["center"]
+                    ).length
+                )
 
             foreground = heads[listener]["center"].copy()
 
@@ -253,7 +270,7 @@ def apply_perspective_cameras(scene, cameras, plan):
 
         camera["toonforge_shot_type"] = shot_type
         camera["toonforge_base_lens"] = lens
-        camera["toonforge_view_angle"] = effective_angle if speaker in ("A", "B") else angle
+        camera["toonforge_view_angle"] = effective_angle if speaker is not None else angle
 
         print(
             "CINEMATIC PERSPECTIVE:",
@@ -272,7 +289,12 @@ def integrate_cinematic_cameras(scene, timeline, fps):
         timeline,
         fps,
         scene.frame_start,
-        scene.frame_end
+        scene.frame_end,
+        actors=sorted(
+            obj.name.removesuffix("__Head_Motion_Controller")
+            for obj in scene.objects
+            if obj.name.endswith("__Head_Motion_Controller")
+        )
     )
 
     cameras = create_shot_cameras(scene)

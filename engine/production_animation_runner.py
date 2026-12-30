@@ -74,8 +74,8 @@ def run_production_animation(config):
         for character in cast["characters"]
     ]
 
-    if len(characters) not in (1, 2):
-        raise RuntimeError("Expected one or two characters")
+    if not 1 <= len(characters) <= 5:
+        raise RuntimeError("Expected one to five characters")
 
     for character in cast["characters"]:
 

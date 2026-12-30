@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -46,7 +46,20 @@ def resolve_manual_voices(story, language, backend):
     if not isinstance(assignments, dict):
         raise ValueError("Invalid voice mapping")
 
-    if set(assignments) != {"A", "B"}:
+    if story.get("scene_mode") and language == "en":
+
+        expected = set(story.get("cast", {}))
+
+        if not 1 <= len(expected) <= 5:
+            raise ValueError("Invalid character count")
+
+        if not expected <= {"A", "B", "C", "D", "E"}:
+            raise ValueError("Invalid character IDs")
+
+        if set(assignments) != expected:
+            raise ValueError("All characters require voices")
+
+    elif set(assignments) != {"A", "B"}:
         raise ValueError("Both speakers require voices")
 
     if backend == "piper":
@@ -64,7 +77,7 @@ def resolve_manual_voices(story, language, backend):
                 f"Unsupported voice for {speaker}: {voice}"
             )
 
-    if assignments["A"] == assignments["B"]:
+    if len(set(assignments.values())) != len(assignments):
         raise ValueError("Voices must be distinct")
 
     return dict(assignments)

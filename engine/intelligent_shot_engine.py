@@ -5,14 +5,30 @@ def build_shot_plan(
     timeline,
     fps,
     frame_start,
-    frame_end
+    frame_end,
+    actors=None
 ):
 
     if not timeline:
-        raise ValueError("Empty dialogue timeline")
+
+        if not actors or fps <= 0 or frame_end < frame_start:
+            raise ValueError("Invalid silent scene configuration")
+
+        return [{
+            "frame": frame_start,
+            "end_frame": frame_end,
+            "duration_frames": frame_end - frame_start + 1,
+            "shot_type": "wide",
+            "speaker": None,
+            "reason": "silent_group_scene"
+        }]
 
     if fps <= 0 or frame_end < frame_start:
         raise ValueError("Invalid frame configuration")
+
+    actors = tuple(actors or sorted({
+        line["speaker"] for line in timeline
+    }))
 
     shots = {}
 
@@ -44,10 +60,25 @@ def build_shot_plan(
 
         speaker = line["speaker"]
 
-        if speaker not in ("A", "B"):
+        if speaker not in actors:
             raise ValueError("Invalid speaker")
 
-        listener = "B" if speaker == "A" else "A"
+        listeners = [
+            actor for actor in actors
+            if actor != speaker
+        ]
+
+        next_speaker = (
+            timeline[index + 1]["speaker"]
+            if index + 1 < len(timeline)
+            else None
+        )
+
+        listener = (
+            next_speaker if next_speaker in listeners
+            else listeners[0] if listeners
+            else speaker
+        )
 
         emotion = line.get("emotion", "neutral")
 

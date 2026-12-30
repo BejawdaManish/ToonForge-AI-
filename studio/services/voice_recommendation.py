@@ -1,12 +1,19 @@
-﻿from itertools import permutations
+from itertools import permutations
 
 from .voice_registry import available_voices
 
 
 VOICE_PREFERENCES = {
     "en": {
-        "male": ["en_US-ryan-medium"],
-        "female": ["en_US-lessac-medium"]
+        "male": [
+            "en_US-ryan-medium",
+            "en_US-joe-medium",
+            "en_GB-alan-medium"
+        ],
+        "female": [
+            "en_US-lessac-medium",
+            "en_US-amy-medium"
+        ]
     },
     "hi": {
         "male": ["hi_IN-pratham-medium"],
@@ -27,10 +34,10 @@ def recommend_voices(
     voices=None
 ):
 
-    if len(speakers) != 2:
-        raise ValueError("Exactly two speakers required")
+    if not 1 <= len(speakers) <= 5:
+        raise ValueError("Expected one to five speakers")
 
-    if len({s["id"] for s in speakers}) != 2:
+    if len({s["id"] for s in speakers}) != len(speakers):
         raise ValueError("Duplicate speaker IDs")
 
     if language not in ("en", "hi"):

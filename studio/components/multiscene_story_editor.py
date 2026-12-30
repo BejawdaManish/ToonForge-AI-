@@ -99,17 +99,42 @@ def render_multiscene_story_editor(
 
     characters = []
 
-    c1, c2 = st.columns(2)
+    generated_roles = {
+        item["id"]: item["role"]
+        for item in generated["characters"]
+    } if generated else {}
 
-    for index, speaker in enumerate(("A", "B")):
+    character_count = st.number_input(
+        "Number of Characters",
+        min_value=1,
+        max_value=5,
+        value=len(generated_roles) if generated else 2,
+        step=1,
+        key=prefix + "_character_count"
+    )
 
-        default_role = (
-            generated["characters"][index]["role"]
-            if generated
-            else ("Student" if index == 0 else "Teacher")
+    actor_ids = list(generated_roles) if generated else []
+
+    for actor in ("A", "B", "C", "D", "E"):
+        if actor not in actor_ids:
+            actor_ids.append(actor)
+
+    actor_ids = actor_ids[:int(character_count)]
+
+    default_roles = [
+        "Student", "Teacher", "Friend",
+        "Doctor", "Traveller"
+    ]
+
+    columns = st.columns(2)
+
+    for index, speaker in enumerate(actor_ids):
+
+        default_role = generated_roles.get(
+            speaker, default_roles[index]
         )
 
-        with (c1 if index == 0 else c2):
+        with columns[index % 2]:
 
             role = st.text_input(
                 f"Character {speaker} Role",
@@ -170,8 +195,13 @@ def render_multiscene_story_editor(
 
             actors = st.multiselect(
                 "Characters Present",
-                ["A", "B"],
-                default=original.get("characters", ["A", "B"]),
+                actor_ids,
+                default=[
+                    actor for actor in original.get(
+                        "characters", actor_ids
+                    )
+                    if actor in actor_ids
+                ],
                 key=key + "_actors"
             )
 

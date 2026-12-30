@@ -1,4 +1,4 @@
-﻿from itertools import permutations
+from itertools import permutations
 
 from .speaker_role_detector import detect_speaker_roles
 from .character_registry import available_characters
@@ -30,8 +30,11 @@ def recommend_characters(story, speakers, characters=None):
         if item.get("available", True)
     }
 
-    if len(speakers) != 2:
-        raise ValueError("Exactly two speakers required")
+    if not 1 <= len(speakers) <= 5:
+        raise ValueError("Expected one to five speakers")
+
+    if len({s["id"] for s in speakers}) != len(speakers):
+        raise ValueError("Duplicate speaker IDs")
 
     if len(character_map) < len(speakers):
         raise ValueError("Insufficient unique characters")

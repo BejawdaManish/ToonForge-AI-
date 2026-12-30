@@ -1,4 +1,4 @@
-﻿import json
+import json
 
 from copy import deepcopy
 
@@ -20,6 +20,10 @@ from multiscene_story_structure import (
 DIALOGUE_SCHEMA = deepcopy(
     SCHEMA["properties"]["dialogue"]["items"]
 )
+
+DIALOGUE_SCHEMA["properties"]["speaker"]["enum"] = [
+    "A", "B", "C", "D", "E"
+]
 
 
 MULTISCENE_SCHEMA = {
@@ -46,8 +50,8 @@ MULTISCENE_SCHEMA = {
         },
         "characters": {
             "type": "array",
-            "minItems": 2,
-            "maxItems": 2,
+            "minItems": 1,
+            "maxItems": 5,
             "items": {
                 "type": "object",
                 "additionalProperties": False,
@@ -55,7 +59,7 @@ MULTISCENE_SCHEMA = {
                 "properties": {
                     "id": {
                         "type": "string",
-                        "enum": ["A", "B"],
+                        "enum": ["A", "B", "C", "D", "E"],
                     },
                     "role": {
                         "type": "string",
@@ -65,8 +69,8 @@ MULTISCENE_SCHEMA = {
         },
         "scenes": {
             "type": "array",
-            "minItems": 2,
-            "maxItems": 4,
+            "minItems": 3,
+            "maxItems": 5,
             "items": {
                 "type": "object",
                 "additionalProperties": False,
@@ -91,10 +95,10 @@ MULTISCENE_SCHEMA = {
                     "characters": {
                         "type": "array",
                         "minItems": 1,
-                        "maxItems": 2,
+                        "maxItems": 5,
                         "items": {
                             "type": "string",
-                            "enum": ["A", "B"],
+                            "enum": ["A", "B", "C", "D", "E"],
                         },
                     },
                     "dialogue": {
@@ -118,8 +122,8 @@ Requirements:
 
 1. Return only JSON matching the supplied schema.
 2. Use version 2.0 and language en.
-3. Create exactly two consistent characters, A and B.
-4. Create two to four scenes.
+3. Create one to five consistent characters using IDs A through E.
+4. Create three to five scenes.
 5. Use at least two different supported environments.
 6. Maintain character identity and role across every scene.
 7. Include only characters present in each scene.
@@ -128,7 +132,7 @@ Requirements:
 10. Start with an engaging visual or spoken hook.
 11. Build a clear setup and escalation.
 12. Finish with an unexpected funny punchline.
-13. Use six to eight spoken dialogues across the whole story.
+13. Use four to ten short spoken dialogues across the whole story.
 14. Use no more than 65 spoken words in total.
 15. Each dialogue must contain at most 14 words.
 16. Never include stage directions inside spoken dialogue.
@@ -180,17 +184,17 @@ def generate_multiscene_story(
             if story["language"] != "en":
                 raise ValueError("Expected English story")
 
-            if not 2 <= report["scenes"] <= 4:
-                raise ValueError("Expected two to four scenes")
+            if not 3 <= report["scenes"] <= 5:
+                raise ValueError("Expected three to five scenes")
 
             if len(report["environments"]) < 2:
                 raise ValueError(
                     "At least two environments are required"
                 )
 
-            if not 6 <= report["dialogues"] <= 8:
+            if not 4 <= report["dialogues"] <= 10:
                 raise ValueError(
-                    "Expected six to eight total dialogues"
+                    "Expected four to ten total dialogues"
                 )
 
             if report["words"] > 65:
@@ -202,10 +206,22 @@ def generate_multiscene_story(
                 for line in scene["dialogue"]
             }
 
-            if speakers != {"A", "B"}:
-                raise ValueError(
-                    "Both characters must speak"
-                )
+            declared = {
+                character["id"]
+                for character in story["characters"]
+            }
+
+            if not speakers or not speakers <= declared:
+                raise ValueError("Invalid speaking characters")
+
+            appearing = {
+                actor
+                for scene in story["scenes"]
+                for actor in scene["characters"]
+            }
+
+            if appearing != declared:
+                raise ValueError("Every character must appear")
 
             report["attempts"] = attempt
             report["model"] = model

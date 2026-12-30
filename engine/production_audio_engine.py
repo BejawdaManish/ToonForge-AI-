@@ -95,8 +95,8 @@ def generate_production_audio(config):
         }
 
     print("VOICE BACKEND:", config.voice_backend)
-    print("VOICE A:", voices["A"])
-    print("VOICE B:", voices["B"])
+    for speaker, voice in sorted(voices.items()):
+        print(f"VOICE {speaker}:", voice)
     print("DIALOGUES:", len(story["dialogue"]))
 
     requested_backend = config.voice_backend

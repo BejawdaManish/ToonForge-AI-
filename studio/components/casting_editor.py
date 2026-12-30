@@ -25,8 +25,8 @@ def render_casting_editor(speakers, language, backend="piper", story=None):
         st.error("No character assets available.")
         return None
 
-    if len(speakers) != 2:
-        st.error("Production currently requires exactly two speakers.")
+    if not 1 <= len(speakers) <= 5:
+        st.error("Production supports one to five characters.")
         return None
 
     if backend == "indic-parler":
@@ -108,7 +108,7 @@ def render_casting_editor(speakers, language, backend="piper", story=None):
 
         suggested = recommendation["character_id"]
 
-        with columns[index]:
+        with columns[index % 2]:
 
             with st.container(border=True):
 

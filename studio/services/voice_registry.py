@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -49,7 +49,10 @@ def suggest_voice(speaker_index, language):
     preferred = {
         "en": [
             "en_US-ryan-medium",
-            "en_US-lessac-medium"
+            "en_US-lessac-medium",
+            "en_US-joe-medium",
+            "en_US-amy-medium",
+            "en_GB-alan-medium"
         ],
         "hi": [
             "hi_IN-pratham-medium",

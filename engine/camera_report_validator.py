@@ -4,9 +4,14 @@ def validate_camera_report(report):
 
     summary = report["summary"]
 
+    actors = report.get("actor_count", 2)
+
+    if not 1 <= actors <= 5:
+        raise ValueError("Invalid camera actor count")
+
     if version in ("V1", "V2", "V3"):
 
-        assert summary["cameras"] == 3, (
+        assert summary["cameras"] == 1 + actors, (
             "Legacy camera count mismatch"
         )
 
@@ -16,7 +21,7 @@ def validate_camera_report(report):
 
     elif version in ("V4", "V5"):
 
-        assert summary["cameras"] == (13 if version == "V5" else 7), (
+        assert summary["cameras"] == (1 + actors * (6 if version == "V5" else 3)), (
             "Cinematic camera count mismatch"
         )
 
@@ -37,7 +42,7 @@ def validate_camera_report(report):
 
         assert len(report["cuts"]) == len(plan)
 
-        assert len(report["cameras"]) == (13 if version == "V5" else 7)
+        assert len(report["cameras"]) == (1 + actors * (6 if version == "V5" else 3))
 
         assert plan[0]["shot_type"] == "wide"
 
