@@ -117,7 +117,7 @@ def apply_perspective_cameras(scene, cameras, plan):
 
             effective_angle = {
                 "medium": 12.0,
-                "close": 18.0,
+                "close": 12.0,
                 "reaction": 22.0,
                 "side": 45.0
             }.get(shot_type, angle)
@@ -144,8 +144,8 @@ def apply_perspective_cameras(scene, cameras, plan):
                 target.z -= size.z * 0.10
 
                 height = max(
-                    size.z * 1.65,
-                    size.x * 1.18 / aspect
+                    size.z * 1.90,
+                    size.x * 1.45 / aspect
                 )
 
             elif shot_type == "reaction":

@@ -1,4 +1,3 @@
-
 {
     "id": "college_student_01",
     "name": "College Student",
@@ -15,7 +14,7 @@
     },
     "clothing": {
         "style": "casual",
-        "primary_color": "#2878D4",
+        "primary_color": "#278C78",
         "secondary_color": "#253449"
     },
     "accessories": [
@@ -24,9 +23,9 @@
     ],
     "personality": {
         "type": "friendly",
-        "gesture_intensity": 0.8,
-        "head_motion_intensity": 0.8,
-        "reaction_intensity": 0.7
+        "gesture_intensity": 0.64,
+        "head_motion_intensity": 0.72,
+        "reaction_intensity": 0.595
     },
     "animation": {
         "facial_expressions": true,

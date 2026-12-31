@@ -1,11 +1,10 @@
-
 {
     "id": "teacher_01",
     "name": "Teacher",
     "version": "1.0",
     "body": {
-        "height_scale": 1.10,
-        "width_scale": 1.10,
+        "height_scale": 1.1,
+        "width_scale": 1.1,
         "head_scale": 1.0,
         "skin_color": "#C58C65"
     },
@@ -28,9 +27,9 @@
     ],
     "personality": {
         "type": "strict",
-        "gesture_intensity": 0.9,
-        "head_motion_intensity": 0.7,
-        "reaction_intensity": 0.8
+        "gesture_intensity": 0.72,
+        "head_motion_intensity": 0.63,
+        "reaction_intensity": 0.68
     },
     "animation": {
         "facial_expressions": true,

@@ -27,6 +27,27 @@ INDIC_PREFERENCES = {
 }
 
 
+KOKORO_PREFERENCES = {
+    "male": [
+        "am_adam",
+        "am_michael",
+        "am_fenrir"
+    ],
+    "female": [
+        "af_bella",
+        "af_heart"
+    ]
+}
+
+KOKORO_VOICE_IDS = [
+    "am_adam",
+    "am_michael",
+    "am_fenrir",
+    "af_bella",
+    "af_heart"
+]
+
+
 def recommend_voices(
     speakers,
     language,
@@ -51,6 +72,14 @@ def recommend_voices(
         preferences = INDIC_PREFERENCES
 
         voice_ids = ["Aman", "Rohit", "Rani", "Divya"]
+
+    elif backend == "kokoro":
+
+        if language != "en":
+            raise ValueError("Kokoro requires English")
+
+        preferences = KOKORO_PREFERENCES
+        voice_ids = list(KOKORO_VOICE_IDS)
 
     elif backend == "piper":
 

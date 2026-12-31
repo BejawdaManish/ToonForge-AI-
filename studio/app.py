@@ -152,7 +152,11 @@ elif page == "Create Video":
 
         voice = st.selectbox(
             "Voice Backend",
-            ["Piper", "Indic Parler"]
+            (
+                ["Kokoro", "Piper"]
+                if language == "English"
+                else ["Piper", "Indic Parler"]
+            )
         )
 
     st.divider()
@@ -164,6 +168,7 @@ elif page == "Create Video":
             language={"English": "en", "Hindi": "hi"}[language],
             backend={
                 "Piper": "piper",
+                "Kokoro": "kokoro",
                 "Indic Parler": "indic-parler"
             }[voice]
         )
@@ -218,6 +223,7 @@ elif page == "Create Video":
 
         backend_code = {
             "Piper": "piper",
+            "Kokoro": "kokoro",
             "Indic Parler": "indic-parler"
         }[voice]
 
@@ -296,6 +302,7 @@ elif page == "Create Video":
 
                 backend_code = {
                     "Piper": "piper",
+                    "Kokoro": "kokoro",
                     "Indic Parler": "indic-parler"
                 }[voice]
 
@@ -485,6 +492,7 @@ elif page == "Create Video":
             }[language],
             backend={
                 "Piper": "piper",
+                "Kokoro": "kokoro",
                 "Indic Parler": "indic-parler"
             }[voice],
             threads=threads,

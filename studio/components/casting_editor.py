@@ -2,7 +2,10 @@ import json
 import streamlit as st
 
 from services.casting_recommendation import recommend_characters
-from services.voice_recommendation import recommend_voices
+from services.voice_recommendation import (
+    recommend_voices,
+    KOKORO_VOICE_IDS
+)
 
 from services.character_registry import (
     available_characters,
@@ -29,7 +32,15 @@ def render_casting_editor(speakers, language, backend="piper", story=None):
         st.error("Production supports one to five characters.")
         return None
 
-    if backend == "indic-parler":
+    if backend == "kokoro":
+
+        if language != "en":
+            st.error("Kokoro requires English.")
+            return None
+
+        voice_ids = list(KOKORO_VOICE_IDS)
+
+    elif backend == "indic-parler":
 
         if language != "hi":
             st.error("Indic Parler requires Hindi.")

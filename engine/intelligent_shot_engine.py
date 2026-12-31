@@ -89,91 +89,87 @@ def build_shot_plan(
 
             start = max(
                 start,
-                frame_start + round(fps * 0.4)
+                frame_start + round(fps * 0.65)
             )
+
+        import os
+
+        perspective = (
+            os.getenv("TOONFORGE_PERSPECTIVE_CAMERA", "0") == "1"
+        )
+
+        duration = line["end"] - line["start"]
+        action = line.get("action", "talk")
+
+        requested = str(
+            line.get("camera", "auto")
+        ).strip().lower()
+
+        aliases = {
+            "over_the_shoulder": "ots",
+            "over-the-shoulder": "ots",
+            "side_view": "side",
+            "rear_view": "rear",
+            "closeup": "close",
+            "close_up": "close",
+            "medium_shot": "medium",
+            "wide_shot": "wide"
+        }
+
+        requested = aliases.get(requested, requested)
 
         shot_type = "medium"
         reason = "dialogue"
 
-        if emotion in ("confused", "surprised", "sad"):
-
+        if emotion in (
+            "angry", "confused", "surprised", "sad"
+        ):
             shot_type = "close"
             reason = "emotional_dialogue"
 
-        import os
+        elif action == "gesture":
+            shot_type = "medium"
+            reason = "expressive_body_language"
 
-        if os.getenv(
-            "TOONFORGE_PERSPECTIVE_CAMERA", "0"
-        ) == "1":
+        elif (
+            perspective
+            and listeners
+            and index > 0
+            and duration >= 1.5
+            and timeline[index - 1]["speaker"] != speaker
+        ):
+            shot_type = "ots"
+            reason = "conversation_perspective"
 
-            duration = line["end"] - line["start"]
+        supported = {
+            "wide", "medium", "close", "reaction"
+        }
 
-            if shot_type == "medium" and duration >= 1.0:
+        if perspective and listeners:
+            supported.update({"ots", "side", "rear"})
 
-                if index % 4 in (1, 3):
+        if requested in supported:
+            shot_type = requested
+            reason = "story_camera_direction"
 
-                    shot_type = "ots"
-                    reason = "conversation_perspective"
-
-                elif index % 4 == 2:
-
-                    shot_type = "side"
-                    reason = "cinematic_angle"
-
-            requested = str(
-                line.get("camera", "")
-            ).strip().lower()
-
-            aliases = {
-                "over_the_shoulder": "ots",
-                "over-the-shoulder": "ots",
-                "side_view": "side",
-                "rear_view": "rear",
-                "closeup": "close",
-                "close_up": "close"
-            }
-
-            requested = aliases.get(
-                requested, requested
-            )
-
-            if (
-                requested == "close"
-                and shot_type == "medium"
-                and emotion in ("angry", "sad", "surprised")
-            ):
-
-                shot_type = "close"
-                reason = "emotional_dialogue"
-
-            if requested in (
-                "ots", "side", "rear"
-            ):
-
-                shot_type = requested
-                reason = "story_camera_direction"
-
-        if os.getenv("TOONFORGE_PERSPECTIVE_CAMERA", "0") == "1":
-
-            if index == 0 and requested not in ("ots", "side", "rear"):
-                shot_type = "medium"
-                reason = "character_introduction"
-
-            elif index % 4 == 2 and shot_type == "close":
-                shot_type = "medium"
-                reason = "expressive_body_language"
-
-        if index == len(timeline) - 1:
-
+        if (
+            index == len(timeline) - 1
+            and requested not in supported
+        ):
             shot_type = "close"
             reason = "final_dialogue"
+
+        if shot_type == "close" and emotion in (
+            "angry", "confused", "surprised", "sad"
+        ):
+            reason = "emotional_dialogue"
 
         if end > start:
 
             add_shot(
                 start,
                 shot_type,
-                speaker,
+                None if shot_type == "wide" else speaker,
                 reason
             )
 
@@ -189,7 +185,7 @@ def build_shot_plan(
 
         pause_frames = next_start - end
 
-        if pause_frames >= math.ceil(fps * 0.5):
+        if pause_frames >= math.ceil(fps * 0.7):
 
             add_shot(
                 end,

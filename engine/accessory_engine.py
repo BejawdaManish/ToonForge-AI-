@@ -96,7 +96,7 @@ def create_glasses(style="round"):
         frame = create_curve(
             f"Head_Accessory_Glasses_{side}",
             points,
-            0.013,
+            0.0095,
             mat,
             closed=True
         )
@@ -110,7 +110,7 @@ def create_glasses(style="round"):
                 (sign * 0.64, -0.40, z),
                 (sign * 0.69, 0.0, z)
             ],
-            0.013,
+            0.0095,
             mat
         )
 
@@ -123,7 +123,7 @@ def create_glasses(style="round"):
             (0.0, -0.66, 3.36),
             (0.045, -0.64, 3.32)
         ],
-        0.013,
+        0.0095,
         mat
     )
 

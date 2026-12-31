@@ -61,6 +61,11 @@ def assemble_multiscene_video(
     entries = []
     scene_reports = []
     audio_chunks = []
+    speech_chunks = []
+    global_timeline = []
+    silent_ranges = []
+    total_cues = 0
+    mixing_enabled = False
     video_inputs = []
 
     previous_end = 0
@@ -122,6 +127,37 @@ def assemble_multiscene_video(
         assert video.is_file()
 
         video_inputs.append(video)
+
+        mixing_enabled = (
+            mixing_enabled or manifest.get("audio_mixing", False)
+        )
+
+        total_cues += manifest["total_cues"]
+
+        if not timeline:
+            silent_ranges.append(
+                (offset, offset + frames / 30)
+            )
+
+        for line in timeline:
+            global_timeline.append({
+                **line,
+                "start": line["start"] + offset,
+                "end": line["end"] + offset
+            })
+
+        with wave.open(
+            str(episode / "audio/conversation.wav"), "rb"
+        ) as speech:
+
+            assert speech.getframerate() == 24000
+            assert speech.getnchannels() == 1
+            assert speech.getsampwidth() == 2
+            assert speech.getnframes() == frames * 800
+
+            speech_chunks.append(
+                speech.readframes(speech.getnframes())
+            )
 
         audio_name = summary["audio_source"]
 
@@ -238,6 +274,53 @@ def assemble_multiscene_video(
         wav.setsampwidth(2)
         wav.setframerate(24000)
         wav.writeframes(b"".join(audio_chunks))
+
+    if mixing_enabled:
+
+        from audio_mixing_engine import mix_audio
+
+        mix_folder = output / "continuous_audio"
+        mix_folder.mkdir(parents=True, exist_ok=True)
+
+        with wave.open(
+            str(mix_folder / "conversation.wav"), "wb"
+        ) as wav:
+
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(24000)
+            wav.writeframes(b"".join(speech_chunks))
+
+        (mix_folder / "timeline.json").write_text(
+            json.dumps(global_timeline, indent=4),
+            encoding="utf-8"
+        )
+
+        (mix_folder / "audio_manifest.json").write_text(
+            json.dumps({
+                "sample_rate": 24000,
+                "fps": 30,
+                "total_frames": total_frames,
+                "total_cues": total_cues
+            }, indent=4),
+            encoding="utf-8"
+        )
+
+        mixed_path = mix_folder / "conversation_mixed.wav"
+
+        mix_report = mix_audio(
+            mix_folder,
+            mixed_path,
+            silent_ranges=silent_ranges
+        )
+
+        assert mix_report["status"] == "PASSED"
+        assert mix_report["total_frames"] == total_frames
+        assert mix_report["total_cues"] == total_cues
+
+        shutil.copy2(mixed_path, audio_path)
+
+        print("CONTINUOUS BACKGROUND MUSIC: ENABLED")
 
     subtitle_path = output / "conversation.srt"
 

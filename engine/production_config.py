@@ -18,7 +18,7 @@ ENVIRONMENTS = (
 )
 
 SUPPORTED_LANGUAGES = ("en", "hi")
-SUPPORTED_VOICE_BACKENDS = ("piper", "indic-parler")
+SUPPORTED_VOICE_BACKENDS = ("piper", "indic-parler", "kokoro")
 
 
 @dataclass(frozen=True)
@@ -51,6 +51,9 @@ class ProductionConfig:
 
         if self.voice_backend not in SUPPORTED_VOICE_BACKENDS:
             raise ValueError("Unsupported voice backend")
+
+        if self.voice_backend == "kokoro" and self.language != "en":
+            raise ValueError("Kokoro currently supports English production only")
 
         if self.fps != 30:
             raise ValueError("Currently only 30 FPS is supported")
@@ -124,6 +127,21 @@ class ProductionConfig:
             ROOT / "venv_parler312"
             / "Scripts" / "python.exe"
         )
+
+    @property
+    def kokoro_python(self):
+        return Path(os.environ.get(
+            "TOONFORGE_KOKORO_PYTHON",
+            str(ROOT.parent / "ToonForge-AI" /
+                "venv_kokoro312" / "Scripts" / "python.exe")
+        ))
+
+    @property
+    def kokoro_models(self):
+        return Path(os.environ.get(
+            "TOONFORGE_KOKORO_MODELS",
+            str(ROOT.parent / "ToonForge-AI" / "kokoro_models")
+        ))
 
     def prepare(self):
 

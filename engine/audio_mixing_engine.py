@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets" / "audio"
 
 SAMPLE_RATE = 24000
-MUSIC_GAIN = 0.45
-DUCK_GAIN = 0.35
+MUSIC_GAIN = 0.55
+DUCK_GAIN = 0.40
 PEAK_LIMIT = -1.0
 
 
@@ -86,7 +86,7 @@ def plan_effects(timeline):
     return effects
 
 
-def mix_audio(folder, output):
+def mix_audio(folder, output, silent_ranges=None):
 
     folder = Path(folder)
     output = Path(output)
@@ -158,8 +158,31 @@ def mix_audio(folder, output):
 
             duck[i] = min(duck[i], gain)
 
-    fade_in = round(0.25 * SAMPLE_RATE)
-    fade_out = round(0.50 * SAMPLE_RATE)
+    fade_in = round(0.35 * SAMPLE_RATE)
+    fade_out = round(0.65 * SAMPLE_RATE)
+
+    music_gain = MUSIC_GAIN if timeline else 1.0
+
+    music_levels = [music_gain] * count
+
+    for start, end in silent_ranges or []:
+
+        start = max(0, round(start * SAMPLE_RATE))
+        end = min(count, round(end * SAMPLE_RATE))
+
+        ramp = max(1, round(0.2 * SAMPLE_RATE))
+
+        for i in range(start, end):
+
+            blend = min(
+                1.0,
+                (i - start) / ramp,
+                (end - 1 - i) / ramp
+            )
+
+            music_levels[i] = (
+                music_gain + (1.0 - music_gain) * blend
+            )
 
     music_track = []
 
@@ -173,7 +196,7 @@ def mix_audio(folder, output):
 
         music_track.append(
             music[i % len(music)]
-            * MUSIC_GAIN
+            * music_levels[i]
             * duck[i]
             * fade
         )

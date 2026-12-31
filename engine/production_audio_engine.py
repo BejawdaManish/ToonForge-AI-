@@ -94,6 +94,27 @@ def generate_production_audio(config):
             "B": "Rani"
         }
 
+    if config.voice_backend == "kokoro":
+        defaults = [
+            "am_adam",
+            "am_michael",
+            "af_bella",
+            "af_heart",
+            "am_fenrir"
+        ]
+
+        speakers = sorted({
+            line["speaker"]
+            for line in story["dialogue"]
+        } | set(story.get("cast") or {}))
+
+        if len(speakers) > len(defaults):
+            raise ValueError("Too many Kokoro speakers")
+
+        voices = custom_voices or dict(
+            zip(speakers, defaults)
+        )
+
     print("VOICE BACKEND:", config.voice_backend)
     for speaker, voice in sorted(voices.items()):
         print(f"VOICE {speaker}:", voice)
@@ -110,6 +131,112 @@ def generate_production_audio(config):
             folder=config.audio,
             silent_frames=story["silent_frames"]
         )
+
+    elif requested_backend == "kokoro":
+
+        if not config.kokoro_python.is_file():
+            raise FileNotFoundError(config.kokoro_python)
+
+        for filename in (
+            "kokoro-v1.0.onnx",
+            "voices-v1.0.bin"
+        ):
+            model = config.kokoro_models / filename
+
+            if not model.is_file():
+                raise FileNotFoundError(model)
+
+        with tempfile.TemporaryDirectory(
+            prefix="kokoro_",
+            dir=str(config.voices)
+        ) as temporary:
+
+            temporary = Path(temporary)
+            speech_folder = temporary / "speech"
+
+            request = {
+                "model_dir": str(config.kokoro_models),
+                "output_dir": str(speech_folder),
+                "dialogue": [
+                    {
+                        "speaker": line["speaker"],
+                        "text": line["text"],
+                        "voice_model": voices[line["speaker"]],
+                        "speed": 1.0
+                    }
+                    for line in story["dialogue"]
+                ]
+            }
+
+            request_path = temporary / "request.json"
+
+            request_path.write_text(
+                json.dumps(
+                    request,
+                    indent=4,
+                    ensure_ascii=False
+                ),
+                encoding="utf-8"
+            )
+
+            worker = (
+                Path(__file__).resolve().parent
+                / "kokoro_speech_worker.py"
+            )
+
+            subprocess.run(
+                [
+                    str(config.kokoro_python),
+                    "-u",
+                    str(worker),
+                    "--request",
+                    str(request_path)
+                ],
+                check=True
+            )
+
+            report = json.loads(
+                (speech_folder / "kokoro_manifest.json")
+                .read_text(encoding="utf-8-sig")
+            )
+
+            if report["voice_backend"] != "kokoro":
+                raise RuntimeError("Kokoro backend mismatch")
+
+            if len(report["lines"]) != len(story["dialogue"]):
+                raise RuntimeError("Kokoro dialogue count mismatch")
+
+            for index, (actual, expected) in enumerate(
+                zip(report["lines"], story["dialogue"])
+            ):
+                if actual["index"] != index:
+                    raise RuntimeError("Kokoro index mismatch")
+
+                if actual["speaker"] != expected["speaker"]:
+                    raise RuntimeError("Kokoro speaker mismatch")
+
+                if actual["voice_model"] != voices[expected["speaker"]]:
+                    raise RuntimeError("Kokoro voice mismatch")
+
+                if actual["sample_rate"] != config.sample_rate:
+                    raise RuntimeError("Kokoro sample rate mismatch")
+
+                if not (
+                    speech_folder / f"line_{index}_raw.wav"
+                ).is_file():
+                    raise RuntimeError("Missing Kokoro speech")
+
+            (config.reports / "kokoro_manifest.json").write_text(
+                json.dumps(report, indent=4),
+                encoding="utf-8"
+            )
+
+            manifest = engine.generate_audio(
+                story["dialogue"],
+                config.audio,
+                speech_folder=speech_folder,
+                enhance=config.expressive
+            )
 
     elif requested_backend == "indic-parler":
 
@@ -342,12 +469,12 @@ def generate_production_audio(config):
     manifest["fallback_used"] = actual_backend != requested_backend
     manifest["fallback_reason"] = fallback_reason
     manifest["selected_voices"] = (
-        voices if actual_backend == "indic-parler"
+        voices if actual_backend in ("indic-parler", "kokoro")
         else piper_voices
     )
     manifest["strict_voice_selection"] = custom_voices is not None
 
-    if config.expressive and story["dialogue"]:
+    if config.expressive:
 
         from audio_mixing_engine import mix_audio
 
@@ -446,7 +573,7 @@ def main():
 
     parser.add_argument(
         "--voice-backend",
-        choices=["piper", "indic-parler"],
+        choices=["piper", "indic-parler", "kokoro"],
         default="piper"
     )
 

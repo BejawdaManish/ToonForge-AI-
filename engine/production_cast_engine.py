@@ -262,7 +262,7 @@ def main():
 
     parser.add_argument(
         "--voice-backend",
-        choices=["piper", "indic-parler"],
+        choices=["piper", "indic-parler", "kokoro"],
         default="piper"
     )
 

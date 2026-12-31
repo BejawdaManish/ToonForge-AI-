@@ -9,6 +9,15 @@ INDIC_VOICES = {
 }
 
 
+KOKORO_VOICES = {
+    "am_adam",
+    "am_michael",
+    "am_fenrir",
+    "af_bella",
+    "af_heart"
+}
+
+
 def available_piper_voices(language):
 
     prefix = {
@@ -32,11 +41,14 @@ def resolve_manual_voices(story, language, backend):
     if language not in ("en", "hi"):
         raise ValueError("Unsupported language")
 
-    if backend not in ("piper", "indic-parler"):
+    if backend not in ("piper", "indic-parler", "kokoro"):
         raise ValueError("Unsupported voice backend")
 
     if backend == "indic-parler" and language != "hi":
         raise ValueError("Indic Parler requires Hindi")
+
+    if backend == "kokoro" and language != "en":
+        raise ValueError("Kokoro requires English")
 
     assignments = story.get("voices")
 
@@ -64,6 +76,8 @@ def resolve_manual_voices(story, language, backend):
 
     if backend == "piper":
         allowed = available_piper_voices(language)
+    elif backend == "kokoro":
+        allowed = KOKORO_VOICES
     else:
         allowed = INDIC_VOICES
 

@@ -1,4 +1,4 @@
-﻿import streamlit as st
+import streamlit as st
 
 from advanced_voice_config import AdvancedVoiceConfig
 
@@ -49,6 +49,13 @@ def render_advanced_voice_settings(language, backend):
             args=(False,)
         )
 
+        kokoro_unsupported = {
+            "emotional_voice",
+            "personality_voice",
+            "pitch_speed",
+            "contextual_voice"
+        } if backend == "kokoro" else set()
+
         for feature, label in FEATURE_LABELS.items():
 
             key = f"advanced_voice_{feature}"
@@ -64,11 +71,16 @@ def render_advanced_voice_settings(language, backend):
                 and not settings.get("pitch_speed", True)
             )
 
+            disabled = disabled or feature in kokoro_unsupported
+
             settings[feature] = st.checkbox(
                 label,
                 key=key,
                 disabled=disabled
             )
+
+        for feature in kokoro_unsupported:
+            settings[feature] = False
 
         resolved = AdvancedVoiceConfig.resolve(
             settings,
@@ -85,6 +97,14 @@ def render_advanced_voice_settings(language, backend):
             st.caption(
                 "Hindi and Hinglish enhancement "
                 "is available for Hindi stories."
+            )
+
+        if backend == "kokoro":
+
+            st.caption(
+                "Kokoro uses natural neural speech. "
+                "Piper-specific voice controls are disabled. "
+                "Audio mastering and lip-sync remain available."
             )
 
         if backend == "indic-parler":

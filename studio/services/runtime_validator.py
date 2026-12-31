@@ -1,4 +1,4 @@
-﻿import sys
+import sys
 import shutil
 import importlib.util
 
@@ -82,6 +82,56 @@ def validate_runtime(request):
                 f"Voice {speaker}: {voice}",
                 model.is_file() and config.is_file(),
                 model
+            )
+
+    elif backend == "kokoro":
+
+        engine = str(ROOT / "engine")
+
+        if engine not in sys.path:
+            sys.path.insert(0, engine)
+
+        from production_config import ProductionConfig
+        from manual_voice_engine import KOKORO_VOICES
+
+        config = ProductionConfig(
+            episode_id=request["episode"],
+            language=request["language"],
+            voice_backend=backend
+        )
+
+        add(
+            "Kokoro Python",
+            config.kokoro_python.is_file(),
+            config.kokoro_python
+        )
+
+        for filename in (
+            "kokoro-v1.0.onnx",
+            "voices-v1.0.bin"
+        ):
+            model = config.kokoro_models / filename
+
+            add(
+                f"Kokoro model: {filename}",
+                model.is_file(),
+                model
+            )
+
+        worker = ROOT / "engine/kokoro_speech_worker.py"
+
+        add(
+            "Kokoro Speech Worker",
+            worker.is_file(),
+            worker
+        )
+
+        for speaker, voice in story["voices"].items():
+
+            add(
+                f"Voice {speaker}: {voice}",
+                voice in KOKORO_VOICES,
+                voice
             )
 
     elif backend == "indic-parler":
