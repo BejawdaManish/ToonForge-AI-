@@ -7,11 +7,11 @@ class ExpressiveMouthEngine:
     EMOTIONS = {
         "neutral":   (1.00, 1.00),
         "talking":   (1.00, 1.00),
-        "happy":     (1.10, 1.05),
-        "angry":     (1.04, 1.10),
-        "sad":       (0.95, 0.90),
-        "confused":  (0.97, 0.95),
-        "surprised": (0.95, 1.12),
+        "happy":     (1.18, 1.08),
+        "angry":     (1.08, 1.15),
+        "sad":       (0.91, 0.84),
+        "confused":  (0.93, 0.91),
+        "surprised": (0.87, 1.24),
     }
 
     PERSONALITIES = {

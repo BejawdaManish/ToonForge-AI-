@@ -9,11 +9,11 @@ class EmotionalMouthProfileEngine:
     PROFILES = {
         "neutral":   (1.00, 1.00),
         "talking":   (1.00, 1.00),
-        "happy":     (1.14, 1.08),
-        "sad":       (0.94, 0.86),
-        "angry":     (1.06, 1.14),
-        "confused":  (0.96, 0.94),
-        "surprised": (0.92, 1.18)
+        "happy":     (1.22, 1.10),
+        "sad":       (0.90, 0.80),
+        "angry":     (1.10, 1.18),
+        "confused":  (0.92, 0.90),
+        "surprised": (0.84, 1.28)
     }
 
     PERSONALITIES = {

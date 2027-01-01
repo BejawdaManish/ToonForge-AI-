@@ -16,11 +16,11 @@ class ConversationalFacialReactionEngine:
     # Eye opening, left brow, right brow, brow lift.
     REACTIONS = {
         "neutral":   (0.015, -0.5, 0.5, 0.002),
-        "happy":     (-0.02, -1.0, 1.0, 0.004),
-        "confused":  (0.025, -2.0, -0.5, 0.005),
-        "surprised": (0.060, 0.0, 0.0, 0.008),
-        "sad":       (-0.025, -1.0, 1.0, 0.003),
-        "angry":     (-0.030, 1.5, -1.5, -0.003),
+        "happy":     (-0.035, -2.0, 2.0, 0.008),
+        "confused":  (0.040, -3.5, -1.0, 0.009),
+        "surprised": (0.090, 0.0, 0.0, 0.014),
+        "sad":       (-0.040, -2.0, 2.0, 0.006),
+        "angry":     (-0.045, 2.5, -2.5, -0.006),
         "talking":   (0.020, -0.8, 0.8, 0.003),
     }
 
@@ -85,7 +85,7 @@ class ConversationalFacialReactionEngine:
         else:
 
             envelope = onset * math.exp(
-                -0.65 * elapsed
+                -0.40 * elapsed
             )
 
         blink_gate = cls.smoothstep(

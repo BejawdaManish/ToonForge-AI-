@@ -6,12 +6,12 @@ class EmotionalEyebrowMotionEngine:
     # Rotation amplitude, lift amplitude, frequency.
     PROFILES = {
         "neutral":   (0.0, 0.000, 0.8),
-        "talking":   (1.5, 0.006, 1.2),
-        "happy":     (2.0, 0.008, 1.4),
-        "angry":     (2.5, 0.005, 1.1),
-        "sad":       (1.0, 0.004, 0.6),
-        "confused":  (3.0, 0.012, 0.8),
-        "surprised": (2.0, 0.010, 1.0),
+        "talking":   (2.0, 0.008, 1.0),
+        "happy":     (3.0, 0.012, 1.1),
+        "angry":     (3.5, 0.008, 0.9),
+        "sad":       (1.5, 0.006, 0.5),
+        "confused":  (4.5, 0.018, 0.7),
+        "surprised": (3.5, 0.016, 0.8),
     }
 
     PERSONALITIES = {
