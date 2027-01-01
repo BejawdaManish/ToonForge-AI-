@@ -7,7 +7,16 @@ ROOT = Path(__file__).resolve().parents[1]
 ENV = ['living_room','classroom','street','park','office','restaurant','bedroom','gaming_room']
 EMOTIONS = ['neutral','happy','sad','angry','surprised','confused']
 ACTIONS = ['idle','talk','gesture','nod']
-CAMERAS = ['wide','close_up']
+CAMERAS = [
+    "auto",
+    "wide",
+    "medium",
+    "close_up",
+    "reaction",
+    "ots",
+    "side",
+    "rear"
+]
 SCHEMA = {'type':'object','additionalProperties':False,'required':['title','environment','dialogue'],'properties':{'title':{'type':'string'},'environment':{'type':'string','enum':ENV},'dialogue':{'type':'array','minItems':3,'maxItems':5,'items':{'type':'object','additionalProperties':False,'required':['speaker','text','emotion','action','camera'],'properties':{'speaker':{'type':'string','enum':['A','B']},'text':{'type':'string'},'emotion':{'type':'string','enum':EMOTIONS},'action':{'type':'string','enum':ACTIONS},'camera':{'type':'string','enum':CAMERAS}}}}}}
 
 def validate(data):

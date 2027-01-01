@@ -129,16 +129,24 @@ Requirements:
 7. Include only characters present in each scene.
 8. Silent visual scenes may contain an empty dialogue list.
 9. Every scene must advance the story.
-10. Start with an engaging visual or spoken hook.
+10. Start with an immediate entertaining hook within the first dialogue.
 11. Build a clear setup and escalation.
-12. Finish with an unexpected funny punchline.
+12. Finish with a short unexpected funny punchline. Avoid explaining the joke afterward.
 13. Use four to ten short spoken dialogues across the whole story.
 14. Use no more than 65 spoken words in total.
 15. Each dialogue must contain at most 14 words.
 16. Never include stage directions inside spoken dialogue.
 17. Describe simple visible actions in scene descriptions.
 18. Avoid complicated object manipulation.
-19. Use wide shots and close-ups appropriately.
+19. Use cinematic camera directions:
+    - auto for intelligent shot selection.
+    - wide to establish the environment.
+    - medium for natural conversations.
+    - close_up for emotions and punchlines.
+    - reaction for expressive responses.
+    - ots for conversations between characters.
+    - side or rear when appropriate in multi-character scenes.
+    - Avoid repeating the same camera unnecessarily.
 20. Assign sequential scene IDs such as scene_001.
 """
 

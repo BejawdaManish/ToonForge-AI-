@@ -24,7 +24,16 @@ EMOTIONS = [
 
 ACTIONS = ["talk", "gesture", "nod", "idle"]
 
-CAMERAS = ["wide", "close_up"]
+CAMERAS = [
+    "auto",
+    "wide",
+    "medium",
+    "close_up",
+    "reaction",
+    "ots",
+    "side",
+    "rear"
+]
 
 
 def render_multiscene_story_editor(

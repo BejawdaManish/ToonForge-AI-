@@ -19,7 +19,14 @@ ACTIONS = [
 ]
 
 CAMERAS = [
-    "close_up"
+    "auto",
+    "wide",
+    "medium",
+    "close_up",
+    "reaction",
+    "ots",
+    "side",
+    "rear"
 ]
 
 
