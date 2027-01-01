@@ -14,6 +14,7 @@ class EnvironmentClearanceValidator:
     SUPPORT_NAMES = {
         "Floor",
         "FloorSeam",
+        "FloorCrossSeam",
         "StreetGround",
         "ParkGround",
         "WalkingPath",

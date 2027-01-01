@@ -78,6 +78,31 @@ class EnvironmentSpatialMappingEngine:
 
         evaluated = obj.evaluated_get(depsgraph)
 
+        # Curve bounding boxes can overestimate the
+        # actual evaluated geometry.
+        if obj.type == "CURVE":
+
+            mesh = evaluated.to_mesh()
+
+            try:
+
+                if mesh is None or not mesh.vertices:
+
+                    raise ValueError(
+                        f"No evaluated curve geometry: {obj.name}"
+                    )
+
+                points = [
+                    evaluated.matrix_world @ vertex.co
+                    for vertex in mesh.vertices
+                ]
+
+                return cls.from_points(points)
+
+            finally:
+
+                evaluated.to_mesh_clear()
+
         corners = [
             evaluated.matrix_world @ Vector(corner)
             for corner in evaluated.bound_box

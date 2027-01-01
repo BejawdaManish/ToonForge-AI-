@@ -16,8 +16,8 @@ class DetailedOutdoorEngine:
         )
 
         bark = g.material("TreeBark", (.30, .17, .08))
-        leaf = g.material("TreeLeaf", (.16, .48, .19))
-        light_leaf = g.material("LightLeaf", (.32, .65, .22))
+        leaf = g.material("TreeLeaf", (.09, .46, .12))
+        light_leaf = g.material("LightLeaf", (.38, .76, .16))
 
         g.cylinder(
             "TreeTrunk", (x, y, height * .32),
@@ -180,7 +180,7 @@ class DetailedOutdoorEngine:
         g = EnvironmentGeometryEngine()
 
         asphalt = g.material("Asphalt", (.19, .21, .24))
-        pavement = g.material("Pavement", (.65, .65, .61))
+        pavement = g.material("Pavement", (.76, .68, .55))
         white = g.material("RoadWhite", (.95, .95, .90))
         yellow = g.material("RoadYellow", (.95, .68, .12))
 
@@ -208,9 +208,9 @@ class DetailedOutdoorEngine:
         # Background buildings
 
         for x, height, color, label in (
-            (-6.0, 14.0, (.85, .38, .20), "CAFE"),
-            (0, 17.0, (.22, .52, .78), "CITY MART"),
-            (6.0, 12.0, (.85, .65, .22), "BOOK SHOP")
+            (-6.0, 14.0, (.88, .25, .12), "CAFE"),
+            (0, 17.0, (.12, .48, .85), "CITY MART"),
+            (6.0, 12.0, (.95, .68, .12), "BOOK SHOP")
         ):
 
             DetailedOutdoorEngine.building(

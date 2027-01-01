@@ -25,10 +25,10 @@ class CharacterBackgroundSeparationEngine:
             "rim_size": .85
         },
         "strong": {
-            "key": 1.10,
+            "key": .90,
             "fill": .75,
-            "rim": 1.40,
-            "rim_size": .75
+            "rim": 1.15,
+            "rim_size": 1.0
         }
     }
 

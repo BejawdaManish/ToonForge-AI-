@@ -38,7 +38,7 @@ class DetailedResidentialEngine:
     def window(g, x, cream):
 
         glass = g.material("WindowGlass", (.48, .75, .92))
-        curtain = g.material("Curtain", (.22, .45, .48))
+        curtain = g.material("Curtain", (.12, .48, .56))
 
         g.box("WindowFrame", (x, 4.30, 3.5),
               (2.6, .18, 2.7), cream)
@@ -250,12 +250,12 @@ class DetailedResidentialEngine:
         g = EnvironmentGeometryEngine()
 
         cream, wood = DetailedResidentialEngine.foundation(
-            g, (.83, .77, .86)
+            g, (.56, .72, .86)
         )
 
-        blanket = g.material("Blanket", (.28, .40, .68))
+        blanket = g.material("Blanket", (.10, .30, .76))
         pillow = g.material("Pillow", (.96, .95, .89))
-        accent = g.material("Accent", (.72, .35, .43))
+        accent = g.material("Accent", (.90, .38, .12))
         metal = g.material("Handle", (.35, .36, .38))
 
         # Bed and bedding
